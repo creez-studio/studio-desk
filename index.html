@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=3">
-  <link rel="stylesheet" href="css/doc.css?v=3">
+  <link rel="stylesheet" href="css/app.css?v=4">
+  <link rel="stylesheet" href="css/doc.css?v=4">
 </head>
 <body>
   <div id="app">
@@ -26,6 +26,7 @@
         <a href="#/profile" data-nav="profile"><i>◐</i><span>My profile</span></a>
       </nav>
       <button class="btn pri side-new" data-act="new-project">+ New project</button>
+      <button class="side-bk" id="bk-chip" data-act="bk-chip" hidden></button>
     </aside>
     <main id="main"></main>
   </div>
@@ -35,14 +36,15 @@
   <div id="pdf-root"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="js/defaults.js?v=3"></script>
+  <script src="js/defaults.js?v=4"></script>
   <!-- personal data: only loaded when opened from this computer -->
   <script>if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="private/my-data.js"><\/script>');</script>
-  <script src="js/core.js?v=3"></script>
-  <script src="js/docs.js?v=3"></script>
-  <script src="js/hosting.js?v=3"></script>
-  <script src="js/tracker.js?v=3"></script>
-  <script src="js/messages.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/core.js?v=4"></script>
+  <script src="js/docs.js?v=4"></script>
+  <script src="js/hosting.js?v=4"></script>
+  <script src="js/tracker.js?v=4"></script>
+  <script src="js/messages.js?v=4"></script>
+  <script src="js/backup.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

@@ -429,10 +429,7 @@ function vProfile() {
         ${fld('Accent colour', `<input type="color" data-root="prof" data-k="accent" value="${esc(pr.accent)}">`)}</div>
       <p class="mut sm">Numbers look like <b>${esc(pr.prefix)}-${new Date().getFullYear()}-NM01</b> — prefix, year, client initials, count.</p>
     </section>
-    <section class="card"><div class="card-h"><h3>Data &amp; backup</h3></div>
-      <p class="mut sm">Everything is saved in this browser only. Export a backup now and then, and to move to another computer.</p>
-      <div class="acts">${btn('Export backup (.json)', 'backup-export')}<label class="btn file">Restore backup<input type="file" accept=".json" data-file="backup" hidden></label>${btn('Reset everything', 'reset-all', '', 'warn')}</div>
-    </section>
+    ${backupCard()}
   </div>`;
 }
 
@@ -645,6 +642,7 @@ function balanceLastStage(p, changed) {
 }
 
 function onUiField(el, e) {
+  if (el.dataset.ui.startsWith('bk')) { if (e.type === 'change') backupSetting(el); return; }
   if (el.dataset.ui === 'q' && e.type === 'input') {
     UI.q = el.value;
     const pos = el.selectionStart;
@@ -847,8 +845,8 @@ function onClick(e) {
       S.projects.unshift(c); Store.save(true); location.hash = `#/project/${c.id}`; toast('Project duplicated'); break;
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
-    case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), `studio-desk-backup-${todayISO()}.json`); break;
-    default: if (trackerAction(act, a, p) || messageAction(act, a, p)) return; break;
+    case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), backupName()); break;
+    default: if (trackerAction(act, a, p) || messageAction(act, a, p) || backupAction(act)) return; break;
     case 'reset-all': if (!confirm('Erase all clients, projects and settings in this browser and start again with the sample project? Export a backup first if you need it.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }
@@ -865,6 +863,7 @@ function boot() {
   window.addEventListener('resize', () => fitPreview());
   window.addEventListener('beforeunload', () => Store.save(true));
   route();
+  initBackup();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => schedulePreview());
 }
 boot();

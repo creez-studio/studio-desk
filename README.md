@@ -4,7 +4,15 @@ Quotations, bills, invoices and domain/hosting sheets for web-design clients, in
 
 **Open:** double-click `index.html` (Chrome, Edge or Safari). It needs an internet connection the first time for the font and the Excel library.
 
-**Where data lives:** in this browser only. Use *My profile → Export backup* regularly; *Restore backup* moves it to another computer or browser.
+**Where data lives:** in this browser only. *Restore backup* moves it to another computer or browser.
+
+## Automatic backups (My profile → Data & backup)
+- **Select folder** (Chrome or Edge on a computer), and a backup is written there every 5 hours. The interval can be changed, and *Back up now* saves one at once.
+- Files are named by date, day and time: `Studio-Desk-backup_2026-12-04_Friday_14-45-09.json`.
+- Safari, Firefox and phones can't write into a chosen folder; backups go to **Downloads** instead.
+- The timer runs **only while the app is open**. A backup that came due while it was closed is saved when you next open it.
+- After reopening the browser it may ask for folder access again: click **Resume backups** (choose *Allow on every visit* if offered).
+- Each browser and address (live site, local copy) has its own data and backup settings. Old backup files are never deleted by the app.
 
 **Online copy:** the hosted page starts empty. Open *My profile → Restore backup* and choose your backup file. Data stays in that browser only and is never sent to GitHub.
 
