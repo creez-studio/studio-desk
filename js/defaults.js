@@ -117,7 +117,7 @@ const DEFAULT_HOSTING_LIBRARY = {
 const PROJECT_STATUSES = ['Lead', 'Negotiating', 'Quoted', 'Dummy delivered', 'Advance paid', 'In progress', 'In review', 'Delivered', 'Completed', 'On hold', 'Cancelled'];
 const PAY_METHODS = ['UPI', 'GPay', 'PhonePe', 'Paytm', 'Bank transfer', 'Cash', 'Cheque', 'Other'];
 const LINK_KINDS = ['Dummy / preview', 'Live site', 'Editor panel', 'Repository', 'Design file', 'Drive / assets', 'Other'];
-const UPDATE_KINDS = ['Milestone', 'Delivered', 'Client feedback', 'Payment', 'Note'];
+const UPDATE_KINDS = ['Milestone', 'Delivered', 'Client feedback', 'Payment', 'Message', 'Date change', 'Note'];
 const CHANGE_STATUSES = ['Requested', 'In progress', 'Done', 'Declined'];
 
 /* A new copy starts empty. If private/my-data.js is present (local use only) it supplies the first data. */
@@ -132,3 +132,26 @@ function seedData() {
     projects: []
   };
 }
+
+/* Message templates for WhatsApp / email. {words} are filled in per client; a "Label: {x}" line is dropped when x is empty.
+   doc = file to attach · links = which saved links to include · wait = what the timer waits for · dueDays = days given to reply / pay */
+const DEFAULT_TEMPLATES = [
+  { id: 't-quote', name: 'Quotation', doc: 'quote', links: 'preview', wait: 'reply', dueDays: 5, subject: 'Quotation for {project} · {no}',
+    text: 'Hi {client},\n\nThank you for the opportunity. Please find the quotation for {project} attached.\n\nTotal: {total}\n{links}\n\nPlease go through it and let me know by {due}. Once you confirm, I will share the advance details and start work.\n\n{myname}\n{studio}' },
+  { id: 't-dummy', name: 'Dummy website for review', doc: 'none', links: 'preview', wait: 'reply', dueDays: 3, subject: 'Dummy website for review · {project}',
+    text: 'Hi {client},\n\nThe dummy website for {project} is ready for your review:\n{links}\n\nPlease check it on your phone and laptop and send me your feedback by {due}. You can list all changes in one message.\n\n{myname}' },
+  { id: 't-bill', name: 'Bill · payment request', doc: 'bill', links: 'none', wait: 'payment', dueDays: 7, subject: 'Bill for {stage} · {project}',
+    text: 'Hi {client},\n\nPlease find the bill for {project} attached ({stage}).\n\nAmount: {amount}\nPlease pay by: {due}\nUPI: {upi}\n\n{deliverables}\n\nKindly share the payment screenshot or reference once done. Thank you!\n\n{myname}' },
+  { id: 't-reminder', name: 'Payment reminder', doc: 'bill', links: 'none', wait: 'payment', dueDays: 3, subject: 'Payment reminder · {project}',
+    text: 'Hi {client},\n\nA gentle reminder about the payment for {project} ({stage}).\n\nAmount pending: {amount}\nPlease pay by: {due}\nUPI: {upi}\n\nThe bill is attached again for reference. Please ignore this if you have already paid.\n\n{myname}' },
+  { id: 't-received', name: 'Payment received · thank you', doc: 'bill', links: 'none', wait: '', dueDays: 0, subject: 'Payment received · {project}',
+    text: 'Hi {client},\n\nReceived {lastpaid} on {lastpaiddate} for {project}. Thank you!\n\nBalance: {balance}\n\nThe updated bill is attached.\n\n{myname}' },
+  { id: 't-delivery', name: 'Final delivery', doc: 'none', links: 'final', wait: 'reply', dueDays: 5, subject: '{project} is live',
+    text: 'Hi {client},\n\n{project} is complete and live:\n{links}\n\n{deliverables}\n\nPlease check everything and let me know by {due} if anything needs a fix.\n\n{myname}' },
+  { id: 't-invoice', name: 'Final invoice', doc: 'invoice', links: 'final', wait: 'payment', dueDays: 7, subject: 'Invoice · {project}',
+    text: 'Hi {client},\n\nPlease find the final invoice for {project} attached.\n\nTotal: {total}\nReceived: {received}\nBalance: {balance}\n{links}\n\nThank you for working with me!\n\n{myname}\n{studio}' },
+  { id: 't-hosting', name: 'Domain & hosting options', doc: 'hosting', links: 'none', wait: 'reply', dueDays: 3, subject: 'Domain & hosting options · {project}',
+    text: 'Hi {client},\n\nPlease find the domain and hosting options for {project} attached. The recommended choice is marked.\n\nLet me know which one you prefer by {due}, so I can set it up.\n\n{myname}' },
+  { id: 't-extension', name: 'New date confirmed', doc: 'none', links: 'none', wait: '', dueDays: 0, subject: 'New date · {project}',
+    text: 'Hi {client},\n\nAs discussed, the new date for {item} is {due}.\n\n{myname}' }
+];

@@ -93,6 +93,7 @@ function vDashboard() {
       : '<p class="mut">Nothing pending on committed work.</p>'}
     </section>
   </div>
+  ${(() => { const tr = timerRows(); return tr.length ? `<section class="card"><div class="card-h"><h3>Timers &amp; follow-ups</h3><a class="lnk" href="#/messages">Messages →</a></div><div class="tms">${tr.slice(0, 6).map(timerRowHtml).join('')}</div></section>` : ''; })()}
   <section class="card"><div class="card-h"><h3>Latest updates</h3></div>
     ${activity.length ? `<div class="tl">${activity.map(r => `<a class="tl-r k-${r.u.kind.toLowerCase().replace(/\W+/g, '-')}" href="#/project/${r.p.id}"><span class="tl-d">${esc(fmtDate(r.u.date, 'short'))}</span><span><b>${esc(clientLabel(clientOf(r.p)))}</b> — ${esc(r.u.title)}${r.u.note ? ` <span class="mut">· ${esc(r.u.note)}</span>` : ''}</span></a>`).join('')}</div>` : '<p class="mut">Updates you add to projects show here.</p>'}
   </section>`;
@@ -104,7 +105,7 @@ function miniProject(p) {
   return `<div class="mini" data-href="#/project/${p.id}">
     <div class="mini-t"><div><b>${esc(clientLabel(c))}</b> <span class="mut sm">${esc(p.title)}</span></div>${statusPill(p.status)}</div>
     <div class="bar"><i style="width:${pc}%"></i></div>
-    <div class="mini-f sm"><span><b>${inr(m.received)}</b> <span class="mut">of ${inr(m.total)}</span></span><span class="links">${linkChips(p, 4)}</span></div>
+    <div class="mini-f sm"><span>${m.unpriced ? '<b>Fee not fixed yet</b>' : `<b>${inr(m.received)}</b> <span class="mut">of ${inr(m.total)}</span>`}</span><span class="links">${linkChips(p, 4)}</span></div>
   </div>`;
 }
 
@@ -151,7 +152,7 @@ function projectCard(p) {
 /* ---------- PROJECT · TRACKING TAB ---------- */
 function trackSections(p) {
   const m = money(p);
-  return secOverview(p, m) + secLinks(p) + secPayments(p, m) + secUpdates(p) + secChanges(p) + secReviews(p) +
+  return secOverview(p, m) + secMessages(p) + secLinks(p) + secPayments(p, m) + secUpdates(p) + secChanges(p) + secReviews(p) +
     `<section class="card"><div class="card-h"><h3>Private notes</h3><span class="mut sm">Never printed</span></div>${ta('p', 'privateNotes', p.privateNotes, { rows: 3, ph: 'What was agreed on calls, things to remember…' })}</section>`;
 }
 

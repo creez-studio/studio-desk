@@ -37,6 +37,7 @@ function getRoot(name) {
     case 'prof': return S.profile;
     case 'cat': return S.catalog;
     case 'lib': return S.hostingLibrary;
+    case 'tpl': return S.templates;
     case 'draft': return UI.draft;
     default: return null;
   }
@@ -55,7 +56,7 @@ function route() {
 
 function render() {
   $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === (UI.view === 'project' ? 'projects' : UI.view)));
-  const views = { dashboard: vDashboard, projects: vProjects, money: vMoney, project: vProject, clients: vClients, hosting: vHosting, services: vServices, profile: vProfile };
+  const views = { dashboard: vDashboard, projects: vProjects, money: vMoney, project: vProject, clients: vClients, hosting: vHosting, services: vServices, profile: vProfile, messages: vMessages };
   const fn = views[UI.view] || vDashboard;
   $('#main').innerHTML = fn();
   $('#main').dataset.view = UI.view;
@@ -142,7 +143,7 @@ function previewPane(p) {
   return `<aside class="preview">
     <div class="pv-bar">
       <div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === curTab ? 'on' : ''}" data-act="tab" data-tab="${k}">${esc(l)}</button>`).join('')}</div>
-      <button class="btn pri" data-act="print">Save PDF</button>
+      <div class="acts"><button class="btn" data-act="msg-from-tab">Send</button><button class="btn pri" data-act="print">Save PDF</button></div>
     </div>
     <div class="pv-scroll" id="pv-scroll"><div class="pv-sizer" id="pv-sizer"><div class="pv-pages" id="pv-pages"></div></div></div>
     <div class="pv-hint mut sm">In the print dialog choose <b>Save as PDF</b>, paper <b>A4</b>, margins <b>None</b>, and turn on <b>Background graphics</b>.</div>
@@ -247,7 +248,7 @@ function secDeliverables(p) {
         ${inp('p', `deliverables.${i}.name`, d.name, { cls: 'grow', ph: 'Deliverable' })}
         ${sel('p', `deliverables.${i}.stageId`, d.stageId, stOpts.length ? stOpts : [['', 'no stages']], { rr: true })}
         ${sel('p', `deliverables.${i}.timing`, d.timing, [['before', 'Before payment'], ['after', 'After payment']], { rr: true })}
-        ${d.done ? inp('p', `deliverables.${i}.date`, d.date, { type: 'date', cls: 'w140' }) : ''}
+        ${d.done ? `<span title="Done on">${inp('p', `deliverables.${i}.date`, d.date, { type: 'date', cls: 'w140' })}</span>` : `<span title="Submission date (your deadline)">${inp('p', `deliverables.${i}.dueDate`, d.dueDate, { type: 'date', cls: 'w140' })}</span>`}
         ${rowBtns('p', 'deliverables', i, p.deliverables.length)}
       </div>`).join('') || '<p class="mut">No deliverables yet.</p>'}</div>
     <div class="acts">${btn('+ Add deliverable', 'row-add', 'data-root="p" data-path="deliverables" data-tpl="deliverable"', 'sm')}${btn('Load default list', 'dl-defaults', '', 'sm')}</div>
@@ -453,7 +454,7 @@ function closeModal() { $('#modal-root').innerHTML = ''; UI.draft = null; }
 
 function clientModal(id, assign) {
   const c = id ? S.clients.find(x => x.id === id) : null;
-  UI.draft = c ? clone(c) : { id: uid('c'), name: '', company: '', tagline: '', email: '', phone: '', phone2: '', instagram: '', website: '', address: '', gstin: '', notes: '', logo: '', created: todayISO() };
+  UI.draft = c ? clone(c) : { id: uid('c'), name: '', company: '', tagline: '', email: '', whatsapp: '', phone: '', phone2: '', instagram: '', website: '', address: '', gstin: '', notes: '', logo: '', created: todayISO() };
   UI.draft._assign = !!assign;
   UI.draft._new = !c;
   renderClientModal();
@@ -466,7 +467,8 @@ function renderClientModal() {
         <div class="acts"><label class="btn sm file">Upload logo<input type="file" accept="image/*" data-file="logo" data-root="draft" hidden></label>${d.logo ? btn('Remove', 'logo-remove', 'data-root="draft"', 'sm ghost') : ''}<span class="mut sm">Shown in the circle on documents</span></div></div>
       <div class="frow">${fld('Contact name', inp('draft', 'name', d.name, { ph: 'Full name' }))}${fld('Company / brand', inp('draft', 'company', d.company, { ph: 'Brand name' }))}</div>
       <div class="frow">${fld('Tagline', inp('draft', 'tagline', d.tagline, { ph: 'what they do' }), 'grow')}</div>
-      <div class="frow">${fld('Email', inp('draft', 'email', d.email, { type: 'email' }))}${fld('Phone', inp('draft', 'phone', d.phone))}${fld('Phone 2', inp('draft', 'phone2', d.phone2))}</div>
+      <div class="frow">${fld('Email', inp('draft', 'email', d.email, { type: 'email' }))}${fld('WhatsApp number', inp('draft', 'whatsapp', d.whatsapp, { ph: 'leave empty to use Phone' }))}</div>
+      <div class="frow">${fld('Phone', inp('draft', 'phone', d.phone))}${fld('Phone 2', inp('draft', 'phone2', d.phone2))}</div>
       <div class="frow">${fld('Instagram', inp('draft', 'instagram', d.instagram, { ph: 'instagram.com/…' }))}${fld('Website', inp('draft', 'website', d.website))}</div>
       <div class="frow">${fld('Address', ta('draft', 'address', d.address, { rows: 2 }), 'grow')}${fld('GSTIN', inp('draft', 'gstin', d.gstin))}</div>
       ${fld('Private notes (not printed)', ta('draft', 'notes', d.notes, { rows: 2 }))}
@@ -579,7 +581,7 @@ function onField(e) {
   if (!el.dataset.k) return;
   const toggle = el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT' || el.type === 'color';
   if (toggle && e.type !== 'change' && el.type !== 'color') return;
-  if (!toggle && e.type === 'change') { if (el.dataset.rrc !== undefined) rerenderView(); return; }
+  if (!toggle && e.type === 'change') { if (el.dataset.rrc !== undefined) rerenderAfter(el.dataset.root); return; }
   if (!toggle && e.type !== 'input') return;
   const rootName = el.dataset.root || 'p';
   const root = getRoot(rootName); if (!root) return;
@@ -594,10 +596,23 @@ function onField(e) {
   setPath(root, el.dataset.k, v);
   fieldHooks(rootName, root, el.dataset.k, v);
   committed(rootName);
-  if (el.dataset.rr !== undefined) rerenderView();
+  if (el.dataset.rr !== undefined) rerenderAfter(rootName);
+}
+
+/* Fields inside the message / date windows redraw the window, everything else redraws the page. */
+function rerenderAfter(rootName) {
+  if (rootName === 'draft' && UI.draft && UI.draft._msg) return renderSendModal();
+  if (rootName === 'draft' && UI.draft && UI.draft._ext) return renderDateModal();
+  rerenderView();
 }
 
 function fieldHooks(rootName, root, k, v) {
+  if (rootName === 'draft' && root._msg) {
+    if (k === 'text') root.edited = true;
+    if (k === 'subject') root.subjectEdited = true;
+    if (k === 'templateId') applyTemplate(root);
+    if (k === 'stageId') root.due = dueFor(projectById(root.pid), tplById(root.templateId), v);
+  }
   if (rootName !== 'p') return;
   const p = root;
   let m;
@@ -696,7 +711,7 @@ async function onFile(el) {
 }
 
 const TPL = {
-  deliverable: () => { const p = cur(); return { id: uid('dl'), name: '', stageId: p.stages[0]?.id || '', timing: 'after', done: false, date: '' }; },
+  deliverable: () => { const p = cur(); return { id: uid('dl'), name: '', stageId: p.stages[0]?.id || '', timing: 'after', done: false, date: '', dueDate: '' }; },
   domain: () => ({ name: '', status: 'Available', first: '', renew: '', registrar: '', recommended: false, note: '' }),
   plan: () => ({ name: '', desc: '', monthly: '', yearly: '', renews: '', unit: 'mo', recommended: false, note: '' }),
   package: () => ({ id: uid('pk'), name: 'New package', tagline: '', price: 0, features: [] }),
@@ -753,7 +768,7 @@ function onClick(e) {
       let clientId = d.clientId;
       if (d.newClient) {
         if (!d.nc.name.trim() && !d.nc.company.trim()) return toast('Add the client name or company', 'err');
-        const c = { id: uid('c'), name: d.nc.name.trim(), company: d.nc.company.trim(), tagline: '', email: d.nc.email.trim(), phone: d.nc.phone.trim(), phone2: '', instagram: '', website: '', address: '', gstin: '', notes: '', logo: '', created: todayISO() };
+        const c = { id: uid('c'), name: d.nc.name.trim(), company: d.nc.company.trim(), tagline: '', email: d.nc.email.trim(), whatsapp: '', phone: d.nc.phone.trim(), phone2: '', instagram: '', website: '', address: '', gstin: '', notes: '', logo: '', created: todayISO() };
         S.clients.unshift(c); clientId = c.id;
       }
       if (!clientId) return toast('Choose a client', 'err');
@@ -827,13 +842,13 @@ function onClick(e) {
     case 'dup-project': {
       const c = clone(p); c.id = uid('p'); c.no = nextQuoteNo(clientOf(p)); c.title = p.title + ' (copy)'; c.status = 'Quoted'; c.date = todayISO(); c.created = c.updated = todayISO(); c.invoiceNo = ''; c.invoiceDate = '';
       const map = {}; c.stages.forEach(s => { const nid = uid('st'); map[s.id] = nid; s.id = nid; s.dueDate = ''; s.billDate = ''; });
-      c.payments = []; c.updates = []; c.changes = []; c.reviews = []; c.links = []; c.deliveredDate = ''; c.startDate = todayISO(); c.privateNotes = '';
-      c.deliverables.forEach(d => { d.id = uid('dl'); d.stageId = map[d.stageId] || ''; d.done = false; d.date = ''; });
+      c.payments = []; c.updates = []; c.changes = []; c.reviews = []; c.links = []; c.messages = []; c.extensions = []; c.deliveredDate = ''; c.startDate = todayISO(); c.privateNotes = '';
+      c.deliverables.forEach(d => { d.id = uid('dl'); d.stageId = map[d.stageId] || ''; d.done = false; d.date = ''; d.dueDate = ''; });
       S.projects.unshift(c); Store.save(true); location.hash = `#/project/${c.id}`; toast('Project duplicated'); break;
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
     case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), `studio-desk-backup-${todayISO()}.json`); break;
-    default: if (trackerAction(act, a, p)) return; break;
+    default: if (trackerAction(act, a, p) || messageAction(act, a, p)) return; break;
     case 'reset-all': if (!confirm('Erase all clients, projects and settings in this browser and start again with the sample project? Export a backup first if you need it.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }

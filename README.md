@@ -32,6 +32,15 @@ Quotations, bills, invoices and domain/hosting sheets for web-design clients, in
   - how many days after the due date each payment arrived
 - **Pending** counts only work that has started, meaning an advance was paid or the build is under way. Quoted projects are shown separately as "in discussion / quoted".
 
+## Messages (WhatsApp & email)
+- **Send message** on a project (or **Send** next to Save PDF) writes the message from a template: client name, amount, pay-by date, UPI, links and the stage's work are filled in. Edit the text freely.
+- **WhatsApp** opens the chat with the text ready. **Email** opens Gmail or your email app.
+- **The PDF:** on a phone, *Share PDF + text* sends the file and message together. On a computer, *Download PDF*, then drag the file into the chat or email (browsers can't attach files to these links).
+- Nothing is sent without you pressing send. Every message is logged with its date, and a **timer** runs to its reply-by or pay-by date.
+- **Follow up** sends a reminder. **Change date** records an extension (who asked, why, old → new date) and restarts the timer.
+- Deliverables have their own **submission dates**. Timers for everything show on the Dashboard and the **Messages** page, where you can also edit the templates.
+- Add each client's **WhatsApp number** in Clients (if empty, Phone is used; 10-digit numbers get +91).
+
 ## Saving PDFs
 In the print dialog choose **Save as PDF**, paper **A4**, margins **None**, and turn on **Background graphics**.
 

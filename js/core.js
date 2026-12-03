@@ -35,6 +35,8 @@ function migrate(d) {
   d.clients = d.clients || [];
   d.projects = (d.projects || []).map(p => normaliseProject(p));
   d.meta = d.meta || {};
+  if (!Array.isArray(d.templates) || !d.templates.length) d.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+  (d.clients || []).forEach(c => { if (c.whatsapp == null) c.whatsapp = ''; });
   if (!d.meta.seed2 && typeof addRealProjects === 'function') { addRealProjects(d); d.meta.seed2 = true; }
   if (!d.meta.seed3 && typeof updateRealData === 'function') { updateRealData(d); d.meta.seed3 = true; }
   return d;
@@ -53,6 +55,9 @@ function normaliseProject(p) {
   p.updates = p.updates || [];
   p.changes = p.changes || [];
   p.reviews = p.reviews || [];
+  p.messages = p.messages || [];
+  p.extensions = p.extensions || [];
+  p.deliverables.forEach(d => { if (d.dueDate == null) d.dueDate = ''; });
   if (p.revisionsIncluded == null || p.revisionsIncluded === '') p.revisionsIncluded = 3;
   if (p.startDate == null) p.startDate = p.date || '';
   if (p.targetDate == null) p.targetDate = '';
