@@ -1,0 +1,22 @@
+name: Build Windows app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/windows/**', '.github/workflows/windows-app.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet publish apps/windows/StudioDesk.csproj -c Release -o out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio-Desk-Windows
+          path: out/StudioDesk.exe
+          retention-days: 30

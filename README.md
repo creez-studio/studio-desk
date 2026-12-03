@@ -36,6 +36,13 @@ Quotations, bills, invoices and domain/hosting sheets for web-design clients, in
 
 **Moving existing data in:** sign in, open *My profile → Restore backup* and choose your backup file. It syncs to your account. Nothing is ever sent to GitHub.
 
+## Apps (Mac, Android, Windows)
+The apps open the same online Studio Desk in their own window, so every website update reaches them without reinstalling. Sign in once; projects sync with every device.
+- **Mac:** `apps/mac/build.sh` → `dist/Studio Desk.dmg`. Open it and drag Studio Desk to Applications. PDFs and backups save to Downloads; Print opens the Mac print dialog (PDF → Save as PDF).
+- **Android:** `apps/android/build.sh` → `dist/Studio-Desk.apk` (Android 10 or later). Files save to Downloads/Studio Desk; *Share PDF + text* opens the phone's share sheet. The signing key is in `private/`: keep it, because updates must use the same key.
+- **Windows:** built by GitHub Actions (*Build Windows app*) → `StudioDesk.exe`. Needs Windows 10 or 11.
+- Without the apps, the site can also be installed from the browser: Chrome/Edge → *Install Studio Desk*, iPhone Safari → Share → *Add to Home Screen*.
+
 ## Every new client
 1. **+ New project**: add or pick the client, tick a package and extra work, choose the payment split.
 2. The **quotation** is ready on the right. Edit lines, or switch Pricing to *Type the final amount*. Click **Save PDF**.

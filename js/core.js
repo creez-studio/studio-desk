@@ -160,6 +160,7 @@ function readImage(file, max = 360) {
 }
 
 function downloadBlob(blob, name) {
+  if (window.sdNativeSave) { window.sdNativeSave(blob, name).catch(e => toast(e.message || 'Could not save the file', 'err')); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;

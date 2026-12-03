@@ -7,12 +7,16 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#161616">
   <meta name="apple-mobile-web-app-title" content="Studio Desk">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>Studio Desk</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=6">
-  <link rel="stylesheet" href="css/doc.css?v=6">
+  <link rel="stylesheet" href="css/app.css?v=7">
+  <link rel="stylesheet" href="css/doc.css?v=7">
 </head>
 <body>
   <div id="app">
@@ -40,18 +44,19 @@
   <div id="pdf-root"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="js/config.js?v=6"></script>
-  <script src="js/defaults.js?v=6"></script>
+  <script src="js/native.js?v=7"></script>
+  <script src="js/config.js?v=7"></script>
+  <script src="js/defaults.js?v=7"></script>
   <!-- personal data: only loaded when opened from this computer -->
   <script>if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="private/my-data.js"><\/script>');</script>
-  <script src="js/core.js?v=6"></script>
-  <script src="js/docs.js?v=6"></script>
-  <script src="js/hosting.js?v=6"></script>
-  <script src="js/tracker.js?v=6"></script>
-  <script src="js/messages.js?v=6"></script>
-  <script src="js/backup.js?v=6"></script>
-  <script src="js/status.js?v=6"></script>
-  <script src="js/cloud.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/core.js?v=7"></script>
+  <script src="js/docs.js?v=7"></script>
+  <script src="js/hosting.js?v=7"></script>
+  <script src="js/tracker.js?v=7"></script>
+  <script src="js/messages.js?v=7"></script>
+  <script src="js/backup.js?v=7"></script>
+  <script src="js/status.js?v=7"></script>
+  <script src="js/cloud.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>
