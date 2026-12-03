@@ -36,6 +36,7 @@ function migrate(d) {
   d.projects = (d.projects || []).map(p => normaliseProject(p));
   d.meta = d.meta || {};
   if (!d.meta.seed2 && typeof addRealProjects === 'function') { addRealProjects(d); d.meta.seed2 = true; }
+  if (!d.meta.seed3 && typeof updateRealData === 'function') { updateRealData(d); d.meta.seed3 = true; }
   return d;
 }
 
@@ -240,7 +241,8 @@ function money(p) {
   const pctSum = p.stages.reduce((a, s) => a + num(s.pct), 0);
   const alloc = allocation(p);
   const overdue = alloc.filter(a => a.overdue).reduce((a, x) => a + x.left, 0);
-  return { ...t, amounts, received, balance: t.total - received, pctSum, alloc, overdue };
+  const unpriced = t.total === 0 && received === 0;
+  return { ...t, amounts, received, balance: t.total - received, pctSum, alloc, overdue, unpriced };
 }
 
 /* Is the project counted as live business (not a lead or cancelled)? */

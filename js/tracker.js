@@ -137,7 +137,7 @@ function projectCard(p) {
     <div class="pc-top"><div><div class="pc-c">${esc(clientLabel(c))}</div><div class="mut sm">${esc(p.title)} · ${esc(p.no)}</div></div>${statusPill(p.status)}</div>
     <div class="flowdots" title="${esc(p.status)}">${FLOW.map((s, i) => `<i class="${step >= 0 && i <= step ? 'on' : ''}" title="${esc(s)}"></i>`).join('')}</div>
     <div class="pc-money"><div class="bar"><i style="width:${pc}%"></i></div>
-      <div class="sm"><b>${inr(m.received)}</b> <span class="mut">received of ${inr(m.total)}${m.hasTbd ? '+' : ''}</span>${m.balance > 0 ? ` · <b class="${m.overdue ? 'acc' : ''}">${inr(m.balance)} ${isCommitted(p) ? 'pending' : 'not started'}</b>` : ' · <b class="ok">paid in full</b>'}</div></div>
+      <div class="sm">${m.unpriced ? '<b>Fee not fixed yet</b> <span class="mut">· no payment</span>' : `<b>${inr(m.received)}</b> <span class="mut">received of ${inr(m.total)}${m.hasTbd ? '+' : ''}</span>${m.balance > 0 ? ` · <b class="${m.overdue ? 'acc' : ''}">${inr(m.balance)} ${isCommitted(p) ? 'pending' : 'not started'}</b>` : ' · <b class="ok">paid in full</b>'}`}</div></div>
     <div class="pc-meta sm">
       ${nd ? `<span>Next: ${esc(nd.s.label)} ${stagePill(nd.a)}</span>` : ''}
       <span>Changes ${p.changes.length}${rounds ? ` · round ${rounds}/${p.revisionsIncluded}` : ''}</span>
@@ -164,10 +164,10 @@ function secOverview(p, m) {
     <div class="flow-steps">${FLOW.map((s, i) => `<button class="fs ${i === step ? 'cur' : i < step ? 'done' : ''}" data-act="set-status" data-v="${esc(s)}"><i></i><span>${esc(s)}</span></button>`).join('')}</div>
     ${step < 0 ? `<p class="sm">Current status: ${statusPill(p.status)}</p>` : ''}
     <div class="kpis">
-      <div><span>Project total</span><b>${inr(m.total)}${m.hasTbd ? '<span class="acc">+</span>' : ''}</b></div>
+      <div><span>Project total</span><b>${m.unpriced ? 'Not fixed' : inr(m.total)}${m.hasTbd && !m.unpriced ? '<span class="acc">+</span>' : ''}</b></div>
       <div><span>Received</span><b class="ok" data-calc="received">${inr(m.received)}</b></div>
       <div><span>${isCommitted(p) ? 'Pending' : 'Not started'}</span><b class="${m.overdue ? 'acc' : ''}" data-calc="balance">${inr(m.balance)}</b></div>
-      <div><span>Next payment</span><b class="sm">${nd ? `${inr(nd.a.left)} ${stagePill(nd.a)}` : '<span class="ok">All paid</span>'}</b></div>
+      <div><span>Next payment</span><b class="sm">${nd ? `${inr(nd.a.left)} ${stagePill(nd.a)}` : m.unpriced ? '<span class="mut">Fee not fixed</span>' : '<span class="ok">All paid</span>'}</b></div>
     </div>
     <div class="bar big"><i style="width:${pc}%"></i></div>
     <div class="frow">
