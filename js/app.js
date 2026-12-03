@@ -850,7 +850,7 @@ function onClick(e) {
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
     case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), backupName()); break;
-    default: if (trackerAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
+    default: if (trackerAction(act, a, p) || statusAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
     case 'reset-all': if (!confirm('Erase all clients, projects and settings and start again? If you are signed in, your online copy is erased too. Export a backup first.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }
@@ -858,6 +858,7 @@ function onClick(e) {
 /* ---------- boot ---------- */
 function boot() {
   const mode = cloudMode();
+  if (mode === 'status') { bootStatus(); return; }
   if (mode === 'gate') { showGate(); window.addEventListener('hashchange', () => showGate()); return; }
   if (mode === 'client') { if (/^#\/(join|setup)\//.test(location.hash)) return showGate(); bootPortal(); return; }
   S = Store.load();
@@ -874,7 +875,7 @@ function boot() {
   initBackup();
   if (mode === 'owner') initSync();
   /* an invite or setup link opened while the app is already showing */
-  window.addEventListener('hashchange', () => { if (/^#\/(join|setup)\//.test(location.hash)) location.reload(); });
+  window.addEventListener('hashchange', () => { if (/^#\/(join|setup|status)\//.test(location.hash)) location.reload(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => schedulePreview());
 }
 boot();

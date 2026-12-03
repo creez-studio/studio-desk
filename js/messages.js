@@ -4,7 +4,7 @@
 const MSG_DOCS = [['none', 'No file'], ['quote', 'Quotation'], ['bill', 'Bill for the stage'], ['invoice', 'Invoice'], ['hosting', 'Domain & hosting sheet']];
 const MSG_LINKS = [['none', 'No links'], ['preview', 'Dummy / preview links'], ['final', 'Live site & handover links'], ['all', 'All links']];
 const MSG_WAIT = [['', 'Nothing (just information)'], ['reply', 'A reply from the client'], ['payment', 'A payment']];
-const MSG_FIELDS = ['client', 'company', 'project', 'no', 'stage', 'amount', 'total', 'received', 'balance', 'due', 'links', 'file', 'deliverables', 'item', 'upi', 'lastpaid', 'lastpaiddate', 'myname', 'studio'];
+const MSG_FIELDS = ['client', 'company', 'project', 'no', 'stage', 'amount', 'total', 'received', 'balance', 'due', 'links', 'file', 'deliverables', 'item', 'upi', 'lastpaid', 'lastpaiddate', 'myname', 'studio', 'statuslink'];
 
 const tplById = id => S.templates.find(t => t.id === id) || S.templates[0];
 
@@ -50,7 +50,8 @@ function msgContext(p, d) {
     lastpaid: last ? inr(last.amount) : '',
     lastpaiddate: last ? fmtDate(last.date) : '',
     myname: pr.name || '',
-    studio: pr.studio || ''
+    studio: pr.studio || '',
+    statuslink: p.statusKey && window.SD_API ? statusUrl(p) : '[make the status link under Tracking first]'
   };
 }
 

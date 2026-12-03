@@ -152,6 +152,8 @@ const DEFAULT_TEMPLATES = [
     text: 'Hi {client},\n\nPlease find the final invoice for {project} attached.\n\nTotal: {total}\nReceived: {received}\nBalance: {balance}\n{links}\n\nThank you for working with me!\n\n{myname}\n{studio}' },
   { id: 't-hosting', name: 'Domain & hosting options', doc: 'hosting', links: 'none', wait: 'reply', dueDays: 3, subject: 'Domain & hosting options · {project}',
     text: 'Hi {client},\n\nPlease find the domain and hosting options for {project} attached. The recommended choice is marked.\n\nLet me know which one you prefer by {due}, so I can set it up.\n\n{myname}' },
+  { id: 't-status', name: 'Live status link', doc: 'none', links: 'none', wait: '', dueDays: 0, subject: 'Your project status · {project}',
+    text: 'Hi {client},\n\nHere is your live page for {project}:\n{statuslink}\n\nIt shows the work done, what comes next, delivery dates and payments, and it updates as the work moves. Save it to check anytime.\n\n{myname}' },
   { id: 't-extension', name: 'New date confirmed', doc: 'none', links: 'none', wait: '', dueDays: 0, subject: 'New date · {project}',
     text: 'Hi {client},\n\nAs discussed, the new date for {item} is {due}.\n\n{myname}' }
 ];

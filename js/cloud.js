@@ -17,6 +17,7 @@ const Cloud = {
 
 function cloudMode() {
   if (!window.SD_API) return 'local';
+  if (/^#\/status\//.test(location.hash)) return 'status';
   if (/^#\/(join|setup)\//.test(location.hash)) return 'gate';
   if (Cloud.session) return Cloud.session.user.role === 'client' ? 'client' : 'owner';
   if (isOwnComputer() && localStorage.getItem(SD_OFFLINE)) return 'local';
@@ -355,23 +356,17 @@ function renderPortal(updated) {
 }
 
 function portalProject(p) {
-  const m = money(p), step = FLOW.indexOf(p.status), h = p.hosting || {};
+  const m = money(p), h = p.hosting || {};
   const issued = p.stages.map((s, i) => ({ s, i })).filter(({ s, i }) => !m.unpriced && (s.billDate || m.alloc[i].got > 0));
-  const docs = [['quote', 'Quotation', ''], ...issued.map(({ s, i }) => ['bill', `Bill ${i + 1} · ${s.label}`, s.id]),
+  const docs = [...(m.unpriced ? [] : [['quote', 'Quotation', '']]), ...issued.map(({ s, i }) => ['bill', `Bill ${i + 1} · ${s.label}`, s.id]),
     ...(!m.unpriced && (p.invoiceDate || m.balance <= 0) ? [['invoice', 'Invoice', '']] : []),
     ...(h.include && ((h.domains || []).length) ? [['hosting', 'Domain & hosting', '']] : [])];
-  const updates = [...p.updates].filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
-  return `<section class="card po-p">
-    <div class="card-h"><div><h3>${esc(p.title)}</h3><div class="mut sm">${esc(p.no)}</div></div>${statusPill(p.status)}</div>
-    <div class="flowdots">${FLOW.map((s, i) => `<i class="${step >= 0 && i <= step ? 'on' : ''}" title="${esc(s)}"></i>`).join('')}</div>
-    ${m.unpriced ? '<p><b>Fee not fixed yet</b></p>' : `<div class="po-kpis"><div><span>Total</span><b>${inr(m.total)}</b></div><div><span>Paid</span><b class="ok">${inr(m.received)}</b></div><div><span>Balance</span><b>${inr(Math.max(0, m.balance))}</b></div></div>
-    <div class="sub-h">Payments</div><div class="dls2">${p.stages.map((s, i) => `<div class="dl-r"><span class="stage-n">${i + 1}</span><div class="grow"><b>${esc(s.label)}</b> <span class="mut sm">${inr(m.alloc[i].due)}${s.dueDate && !m.alloc[i].paid ? ' · pay by ' + esc(fmtDate(s.dueDate, 'short')) : ''}</span></div>${stagePill(m.alloc[i])}</div>`).join('')}</div>`}
-    <div class="sub-h">Documents</div><div class="chips">${docs.map(([k, l, id]) => `<button class="btn sm" data-portal="doc" data-p="${esc(p.id)}" data-kind="${k}" data-stage="${esc(id)}">${esc(l)}</button>`).join('')}</div>
-    ${p.links.length ? `<div class="sub-h">Your links</div><div class="po-links">${p.links.map(l => `<a class="btn sm" href="${esc(/^https?:\/\//i.test(l.url) ? l.url : 'https://' + l.url)}" target="_blank" rel="noopener">${esc(l.kind)} ↗</a>`).join('')}</div>` : ''}
-    ${p.deliverables.length ? `<div class="sub-h">Work</div><div class="dls2">${p.deliverables.map(d => `<div class="dl-r ${d.done ? 'done' : ''}"><span>${d.done ? '✓' : '○'}</span><div class="grow">${esc(d.name)}</div><span class="mut sm">${d.done ? (d.date ? 'done ' + esc(fmtDate(d.date, 'short')) : 'done') : d.dueDate ? 'by ' + esc(fmtDate(d.dueDate, 'short')) : 'pending'}</span></div>`).join('')}</div>` : ''}
-    ${p.changes.length ? `<div class="sub-h">Changes you asked for</div><div class="dls2">${p.changes.map(c => `<div class="dl-r"><div class="grow">${esc(c.request || 'Change')}</div><span class="spill">${esc(c.status)}</span>${num(c.charge) ? `<b>${inr(c.charge)}</b>` : ''}</div>`).join('')}</div>` : ''}
-    ${updates.length ? `<div class="sub-h">Updates</div><div class="po-ups">${updates.map(x => `<div class="sm"><span class="mut">${esc(fmtDate(x.date, 'short'))}</span> <b>${esc(x.title)}</b>${x.note ? ` <span class="mut">· ${esc(x.note)}</span>` : ''}</div>`).join('')}</div>` : ''}
-  </section>`;
+  const links = p.links.filter(l => l.url);
+  return `${statusVisual(p)}
+    ${docs.length || links.length ? `<section class="card"><div class="card-h"><h3>Documents &amp; links</h3></div>
+      ${docs.length ? `<div class="chips">${docs.map(([k, l, id]) => `<button class="btn sm" data-portal="doc" data-p="${esc(p.id)}" data-kind="${k}" data-stage="${esc(id)}">📄 ${esc(l)}</button>`).join('')}</div>` : ''}
+      ${links.length ? `<div class="po-links" style="margin-top:8px">${links.map(l => `<a class="btn sm" href="${esc(/^https?:\/\//i.test(l.url) ? l.url : 'https://' + l.url)}" target="_blank" rel="noopener">${esc(l.kind)} ↗</a>`).join('')}</div>` : ''}</section>` : ''}
+    ${p.changes.length ? `<section class="card"><div class="card-h"><h3>Changes you asked for</h3></div><div class="dls2">${p.changes.map(c => `<div class="dl-r"><div class="grow">${esc(c.request || 'Change')}</div><span class="spill">${esc(c.status)}</span>${num(c.charge) ? `<b>${inr(c.charge)}</b>` : ''}</div>`).join('')}</div></section>` : ''}`;
 }
 
 function openDocView(spec) {

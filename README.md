@@ -13,6 +13,12 @@ Quotations, bills, invoices and domain/hosting sheets for web-design clients, in
 - **Sign out** removes the data from that device; it stays in your account.
 - **Passwords** are never stored as typed. There is no email reset: change it under *My profile* while signed in.
 
+## Live status link (one per project)
+- Project → *Tracking & payments* → **Client status link** → *Create status link*, then Copy or WhatsApp it. The message template *Live status link* uses `{statuslink}`.
+- The client opens it with **no sign-in** and sees a live visual page: work and payment progress rings, the stage journey, a schedule line (start → today → delivery), a timeline of what is done and coming, payments per stage, deliveries with late days, and every delay or new date.
+- It shows only that project. Private notes, messages, reviews and the reason for a date change are never shown. It refreshes on its own.
+- Anyone with the link can open it. **New link** stops the old one; **Turn off** stops it completely.
+
 ## Client logins
 - *Clients* → pick a client → **Create invite link**, then Copy or WhatsApp. The link works once and expires in 14 days.
 - The client creates an account and sees **only their own** projects: quotation, bills, invoice, payments, progress and links. They can view and download, not edit.

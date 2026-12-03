@@ -152,7 +152,7 @@ function projectCard(p) {
 /* ---------- PROJECT · TRACKING TAB ---------- */
 function trackSections(p) {
   const m = money(p);
-  return secOverview(p, m) + secMessages(p) + secLinks(p) + secPayments(p, m) + secUpdates(p) + secChanges(p) + secReviews(p) +
+  return secOverview(p, m) + secMessages(p) + secLinks(p) + secStatusLink(p) + secPayments(p, m) + secUpdates(p) + secChanges(p) + secReviews(p) +
     `<section class="card"><div class="card-h"><h3>Private notes</h3><span class="mut sm">Never printed</span></div>${ta('p', 'privateNotes', p.privateNotes, { rows: 3, ph: 'What was agreed on calls, things to remember…' })}</section>`;
 }
 

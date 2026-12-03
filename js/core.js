@@ -39,6 +39,7 @@ function migrate(d) {
   d.meta = d.meta || {};
   if (!Array.isArray(d.templates) || !d.templates.length) d.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
   (d.clients || []).forEach(c => { if (c.whatsapp == null) c.whatsapp = ''; });
+  if (!d.meta.tplStatus) { const t = DEFAULT_TEMPLATES.find(x => x.id === 't-status'); if (t && !d.templates.some(x => x.id === t.id)) d.templates.splice(Math.max(0, d.templates.length - 1), 0, clone(t)); d.meta.tplStatus = true; }
   if (!d.meta.seed2 && typeof addRealProjects === 'function') { addRealProjects(d); d.meta.seed2 = true; }
   if (!d.meta.seed3 && typeof updateRealData === 'function') { updateRealData(d); d.meta.seed3 = true; }
   return d;

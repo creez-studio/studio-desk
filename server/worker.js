@@ -105,19 +105,24 @@ function clientProject(p) {
     links: list(p.links).filter(l => l.url && (full || open.includes(l.kind))).map(l => pick(l, ['id', 'kind', 'url'])),
     updates: list(p.updates).filter(u => ['Milestone', 'Delivered', 'Client feedback', 'Payment'].includes(u.kind)).map(u => pick(u, ['id', 'date', 'kind', 'title', 'note'])),
     changes: list(p.changes).map(c => pick(c, ['id', 'date', 'round', 'request', 'status', 'charge', 'billed'])),
-    reviews: [], messages: [], extensions: [], privateNotes: ''
+    extensions: list(p.extensions).filter(x => x.to).map(x => ({ ...pick(x, ['id', 'date', 'kind', 'refId', 'label', 'from', 'to']), byClient: x.by === 'Client' })),
+    reviews: [], messages: [], privateNotes: ''
   };
 }
 
-function portalView(data, clientId) {
-  const c = list(data.clients).find(x => x.id === clientId);
-  const pr = data.profile || {};
+function profileView(pr) {
   const profile = pick(pr, ['name', 'studio', 'email', 'phone', 'location', 'website', 'upi', 'bank', 'bankNote', 'showAccount', 'gstin', 'prefix', 'validDays', 'accent', 'logo', 'thanks']);
   if (pr.showAccount) Object.assign(profile, pick(pr, ['accountName', 'accountNo', 'ifsc']));
+  return profile;
+}
+const clientView = c => pick(c, ['id', 'name', 'company', 'tagline', 'email', 'phone', 'phone2', 'instagram', 'website', 'address', 'gstin', 'logo']);
+
+function portalView(data, clientId) {
+  const c = list(data.clients).find(x => x.id === clientId);
   return {
-    version: 1, profile,
+    version: 1, profile: profileView(data.profile || {}),
     catalog: pick(data.catalog || {}, ['steps', 'paymentTerms']),
-    clients: c ? [pick(c, ['id', 'name', 'company', 'tagline', 'email', 'phone', 'phone2', 'instagram', 'website', 'address', 'gstin', 'logo'])] : [],
+    clients: c ? [clientView(c)] : [],
     projects: c ? list(data.projects).filter(p => p.clientId === clientId && p.shared !== false && p.status !== 'Lead').map(clientProject) : [],
     meta: { seed2: true, seed3: true }
   };
@@ -259,6 +264,17 @@ const routes = {
         .bind(u.id, u.role, email, name, b.salt, await passHash(env, b.key), inv.client_id, inv.owner_id, Date.now())
     ]);
     return startSession(env, u);
+  },
+
+  /* anyone with a project's private status link: that one project, read-only, no sign-in */
+  'POST /status': async (env, req, b, ip) => {
+    await guard(env, 'status:' + ip, 30);
+    const o = isHex(b.code, 32) ? await owner(env) : null;
+    const ws = o ? await workspace(env, o.id) : { data: null };
+    const p = ws.data && list(ws.data.projects).find(x => typeof x.statusKey === 'string' && x.statusKey === b.code);
+    const c = p && list(ws.data.clients).find(x => x.id === p.clientId);
+    if (!p) { await miss(env, 'status:' + ip); throw new Fail(410, 'This status link was turned off or replaced. Ask for the new link.'); }
+    return { data: { version: 1, profile: profileView(ws.data.profile || {}), catalog: pick(ws.data.catalog || {}, ['steps', 'paymentTerms']), clients: c ? [clientView(c)] : [], projects: [clientProject(p)], meta: { seed2: true, seed3: true } }, updated: ws.updated };
   },
 
   'GET /portal': async (env, req) => {
