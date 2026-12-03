@@ -14,7 +14,9 @@ const Store = {
   },
   save(now) {
     clearTimeout(this._t);
+    this.pending = !now;
     const write = () => {
+      this.pending = false;
       try {
         localStorage.setItem(STORE_KEY, JSON.stringify(this.data));
       } catch (e) {
@@ -55,6 +57,7 @@ function normaliseProject(p) {
   p.updates = p.updates || [];
   p.changes = p.changes || [];
   p.reviews = p.reviews || [];
+  if (p.shared == null) p.shared = true;
   p.messages = p.messages || [];
   p.extensions = p.extensions || [];
   p.deliverables.forEach(d => { if (d.dueDate == null) d.dueDate = ''; });

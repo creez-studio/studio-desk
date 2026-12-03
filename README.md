@@ -4,7 +4,21 @@ Quotations, bills, invoices and domain/hosting sheets for web-design clients, in
 
 **Open:** double-click `index.html` (Chrome, Edge or Safari). It needs an internet connection the first time for the font and the Excel library.
 
-**Where data lives:** in this browser only. *Restore backup* moves it to another computer or browser.
+**Where data lives:** in your browser and, when you are signed in, in your online account, so every device shows the same projects. Without signing in (local copy only) it stays in that browser.
+
+## Sign-in & sync
+- **Admin (you):** the first account is created from a private one-time setup link. Later, sign in on any phone or computer with your **name or email** and password.
+- The first signed-in device that has data uploads it. An empty device downloads it. If both have different data, the app asks which copy to keep, and the replaced copy can be downloaded under *My profile → Account & sync*.
+- Changes sync a few seconds after you make them. Offline changes are sent when the connection returns.
+- **Sign out** removes the data from that device; it stays in your account.
+- **Passwords** are never stored as typed. There is no email reset: change it under *My profile* while signed in.
+
+## Client logins
+- *Clients* → pick a client → **Create invite link**, then Copy or WhatsApp. The link works once and expires in 14 days.
+- The client creates an account and sees **only their own** projects: quotation, bills, invoice, payments, progress and links. They can view and download, not edit.
+- They never see other clients, your private notes, messages or reviews. Repository and file links appear only once the project is paid in full.
+- Untick *Show this project in the client's own login* to hide a project. Projects still marked *Lead* are never shown.
+- **Remove access** signs the client out. A new invite replaces their old login.
 
 ## Automatic backups (My profile → Data & backup)
 - **Select folder** (Chrome or Edge on a computer), and a backup is written there every 5 hours. The interval can be changed, and *Back up now* saves one at once.
@@ -14,7 +28,7 @@ Quotations, bills, invoices and domain/hosting sheets for web-design clients, in
 - After reopening the browser it may ask for folder access again: click **Resume backups** (choose *Allow on every visit* if offered).
 - Each browser and address (live site, local copy) has its own data and backup settings. Old backup files are never deleted by the app.
 
-**Online copy:** the hosted page starts empty. Open *My profile → Restore backup* and choose your backup file. Data stays in that browser only and is never sent to GitHub.
+**Moving existing data in:** sign in, open *My profile → Restore backup* and choose your backup file. It syncs to your account. Nothing is ever sent to GitHub.
 
 ## Every new client
 1. **+ New project**: add or pick the client, tick a package and extra work, choose the payment split.
@@ -66,3 +80,6 @@ Prices are plain numbers. Text such as `1*` or `≈ 199` is kept as written. `Re
 - `js/docs.js`: the A4 document layouts
 - `js/hosting.js`: Excel import/export and the AI prompt
 - `js/app.js`: the screens
+- `js/cloud.js`: sign-in, sync and the client view
+- `js/config.js`: address of the sync server
+- `server/`: the Cloudflare Worker and database tables. Secrets (`PEPPER`, `SETUP_CODE`) are set in Cloudflare, never in this repository.

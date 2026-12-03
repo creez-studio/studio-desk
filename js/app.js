@@ -156,6 +156,7 @@ function secClient(p, c) {
     ${sel('p', 'clientId', p.clientId, [['', '— choose client —'], ...S.clients.map(x => [x.id, `${clientLabel(x)}${x.name && x.company ? ' — ' + x.name : ''}`])], { rr: true })}
     ${p.clientId ? `<div class="client-mini">${c.logo ? `<img class="av" src="${c.logo}" alt="">` : `<div class="av">${esc(initials(c.company || c.name))}</div>`}
       <div class="sm">${[c.name, [c.company, c.tagline].filter(Boolean).join(' · '), c.email, [c.phone, c.phone2].filter(Boolean).join(' · '), c.instagram].filter(Boolean).map(esc).join('<br>')}</div></div>` : ''}
+    ${window.SD_API ? chk('p', 'shared', p.shared !== false, 'Show this project in the client’s own login') : ''}
   </section>`;
 }
 
@@ -429,6 +430,7 @@ function vProfile() {
         ${fld('Accent colour', `<input type="color" data-root="prof" data-k="accent" value="${esc(pr.accent)}">`)}</div>
       <p class="mut sm">Numbers look like <b>${esc(pr.prefix)}-${new Date().getFullYear()}-NM01</b> — prefix, year, client initials, count.</p>
     </section>
+    ${accountCard()}
     ${backupCard()}
   </div>`;
 }
@@ -469,8 +471,10 @@ function renderClientModal() {
       <div class="frow">${fld('Instagram', inp('draft', 'instagram', d.instagram, { ph: 'instagram.com/…' }))}${fld('Website', inp('draft', 'website', d.website))}</div>
       <div class="frow">${fld('Address', ta('draft', 'address', d.address, { rows: 2 }), 'grow')}${fld('GSTIN', inp('draft', 'gstin', d.gstin))}</div>
       ${fld('Private notes (not printed)', ta('draft', 'notes', d.notes, { rows: 2 }))}
+      ${inviteBlock(d)}
     </div>
     <div class="modal-f">${!d._new ? btn('Delete client', 'del-client', `data-id="${d.id}"`, 'warn ghost') : '<span></span>'}<div class="acts">${btn('Cancel', 'modal-close')}${btn('Save client', 'client-save', '', 'pri')}</div></div>`);
+  if (!d._new && cloudMode() === 'owner') loadAccess(d.id);
 }
 
 function newProjectModal(clientId) {
@@ -846,13 +850,16 @@ function onClick(e) {
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
     case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), backupName()); break;
-    default: if (trackerAction(act, a, p) || messageAction(act, a, p) || backupAction(act)) return; break;
-    case 'reset-all': if (!confirm('Erase all clients, projects and settings in this browser and start again with the sample project? Export a backup first if you need it.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
+    default: if (trackerAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
+    case 'reset-all': if (!confirm('Erase all clients, projects and settings and start again? If you are signed in, your online copy is erased too. Export a backup first.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }
 
 /* ---------- boot ---------- */
 function boot() {
+  const mode = cloudMode();
+  if (mode === 'gate') { showGate(); window.addEventListener('hashchange', () => showGate()); return; }
+  if (mode === 'client') { if (/^#\/(join|setup)\//.test(location.hash)) return showGate(); bootPortal(); return; }
   S = Store.load();
   document.documentElement.style.setProperty('--acc', S.profile.accent);
   document.addEventListener('input', onField);
@@ -861,9 +868,13 @@ function boot() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal-root').innerHTML) closeModal(); });
   window.addEventListener('hashchange', route);
   window.addEventListener('resize', () => fitPreview());
-  window.addEventListener('beforeunload', () => Store.save(true));
+  /* only flush unsaved typing: an idle tab must not overwrite newer data */
+  window.addEventListener('beforeunload', () => { if (Store.pending) Store.save(true); });
   route();
   initBackup();
+  if (mode === 'owner') initSync();
+  /* an invite or setup link opened while the app is already showing */
+  window.addEventListener('hashchange', () => { if (/^#\/(join|setup)\//.test(location.hash)) location.reload(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => schedulePreview());
 }
 boot();
