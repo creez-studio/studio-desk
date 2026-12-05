@@ -111,7 +111,8 @@ function openSend(p, o = {}) {
     due: o.due != null ? o.due : dueFor(p, tpl, stageId),
     item: o.item || '',
     wa: c.whatsapp || c.phone || c.phone2 || '', email: c.email || '',
-    subject: '', text: '', edited: false, subjectEdited: false
+    subject: '', text: '', edited: false, subjectEdited: false,
+    when: 'now', sendAt: '', remindId: ''
   };
   renderSendModal();
 }
@@ -138,9 +139,19 @@ function renderSendModal() {
   const numbers = [...new Set([c.whatsapp, c.phone, c.phone2].filter(Boolean))];
   const stOpts = p.stages.map((s, i) => [s.id, `${i + 1}. ${s.label} · ${m.alloc[i].paid ? 'paid' : inr(m.alloc[i].left) + ' due'}`]);
   const links = p.links.filter(l => l.url);
+  const later = d.when === 'later', gmail = !wa && mailReady() && Mail.connected;
+  const whenTxt = later && d.sendAt ? whenText(d.sendAt) : '';
+  let main, alt = '', hint = '';
+  if (wa && later) { main = btn('Schedule reminder', 'msg-remind', '', 'pri'); hint = `At ${whenTxt || 'that time'} ${window.sdNativeReminders ? 'you get a notification' : 'a reminder pops up in Studio Desk (keep it open)'}. Tap it and WhatsApp opens with this message ready — you press send.`; }
+  else if (wa) main = btn('Open WhatsApp', 'msg-wa', '', spec && share ? '' : 'pri');
+  else if (gmail) { main = btn(later ? 'Schedule email' : 'Send email', 'msg-gsend', '', 'pri'); if (!later) alt = btn('Open email app', 'msg-mail', '', 'ghost'); hint = later ? `Goes out from ${esc(Mail.address)} at ${whenTxt || 'that time'}${spec ? ', PDF attached' : ''}, even if this device is off.` : `Sends from ${esc(Mail.address)}${spec ? ' with the PDF attached' : ''}.`; }
+  else if (later) { main = mailReady() ? btn('Connect Gmail first', 'mail-setup', '', 'pri') : ''; hint = mailReady() ? 'To schedule emails, connect your Gmail once under My profile. Then they go out by themselves.' : 'Sign in to schedule emails from your Gmail.'; }
+  else { main = btn('Open email app', 'msg-mail', '', spec && share ? '' : 'pri'); alt = btn('Gmail', 'msg-gmail'); if (mailReady() && Mail.loaded) hint = 'Tip: <a href="#/profile" data-act="mail-setup">connect your Gmail</a> to send from here with the PDF attached, and to schedule emails.'; }
   openModal(`<div class="modal-h"><h3>Message ${esc(clientLabel(c))}</h3><button class="ib" data-act="modal-close">×</button></div>
     <div class="modal-b msg-b">
-      <div class="seg"><label class="${wa ? 'on' : ''}" data-act="msg-channel" data-v="whatsapp">WhatsApp</label><label class="${!wa ? 'on' : ''}" data-act="msg-channel" data-v="email">Email</label></div>
+      <div class="msg-top"><div class="seg"><label class="${wa ? 'on' : ''}" data-act="msg-channel" data-v="whatsapp">WhatsApp</label><label class="${!wa ? 'on' : ''}" data-act="msg-channel" data-v="email">Email</label></div>
+        <div class="seg"><label class="${!later ? 'on' : ''}" data-act="msg-when" data-v="now">Send now</label><label class="${later ? 'on' : ''}" data-act="msg-when" data-v="later">Send later</label></div>
+        ${later ? `<input type="datetime-local" class="msg-at" data-root="draft" data-k="sendAt" data-rrc value="${esc(d.sendAt)}" min="${localStamp(Date.now())}">` : ''}</div>
       <div class="frow">
         ${fld('Message', sel('draft', 'templateId', d.templateId, S.templates.map(t => [t.id, t.name]), { rr: true }), 'grow')}
         ${wa ? fld('WhatsApp number', `<input data-root="draft" data-k="wa" value="${esc(d.wa)}" placeholder="+91 …" list="msg-nums"><datalist id="msg-nums">${numbers.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`)
@@ -157,17 +168,18 @@ function renderSendModal() {
       ${!wa ? fld('Subject', inp('draft', 'subject', d.subject)) : ''}
       <label class="fld"><span>Message text ${d.edited ? '<button class="lnkbtn" data-act="msg-reset">Rewrite from template</button>' : '<em class="mut">filled in from the template, edit freely</em>'}</span>
         <textarea data-root="draft" data-k="text" rows="11" class="msg-text">${esc(d.text)}</textarea></label>
-      ${spec ? `<div class="msg-file"><span class="pdf-ic">PDF</span><div><b>${esc(safeName(spec.filename))}.pdf</b><div class="mut sm">${share ? 'Share sends the PDF and the text together (phone, or Mac Safari).' : `Click <b>Download PDF</b>, then ${wa ? 'drag it into the WhatsApp chat' : 'attach it to the email'}. Browsers can't attach files to ${wa ? 'WhatsApp' : 'email'} links by themselves.`}</div></div></div>` : ''}
+      ${spec ? `<div class="msg-file"><span class="pdf-ic">PDF</span><div><b>${esc(safeName(spec.filename))}.pdf</b><div class="mut sm">${gmail ? 'Attached to the email automatically.' : wa && later ? 'When the reminder comes, use Share to send the PDF with the text.' : share && wa && window.SD_APP === 'mac' ? 'Share opens the WhatsApp chat with the text and copies the PDF — press ⌘V in the chat to attach it.' : share && wa && window.SD_APP === 'android' ? 'Share opens the client’s WhatsApp chat with the PDF and the text.' : share ? 'Share sends the PDF and the text together (phone, or Mac Safari).' : `Click <b>Download PDF</b>, then ${wa ? 'drag it into the WhatsApp chat' : 'attach it to the email'}. Browsers can't attach files to ${wa ? 'WhatsApp' : 'email'} links by themselves.`}</div></div></div>` : ''}
+      ${hint ? `<div class="msg-hint sm">${hint}</div>` : ''}
     </div>
     <div class="modal-f">
-      <div class="acts">${btn('Copy text', 'msg-copy', '', 'ghost')}${btn('Mark as sent', 'msg-mark', '', 'ghost')}</div>
+      <div class="acts">${btn('Copy text', 'msg-copy', '', 'ghost')}${later ? '' : btn('Mark as sent', 'msg-mark', '', 'ghost')}</div>
       <div class="acts">
-        ${spec ? btn('Download PDF', 'msg-pdf') : ''}
-        ${spec && share ? `<button class="btn pri" data-act="msg-share" id="msg-share">Share PDF + text</button>` : ''}
-        ${wa ? btn('Open WhatsApp', 'msg-wa', '', spec && share ? '' : 'pri') : `${btn('Gmail', 'msg-gmail')}${btn('Open email app', 'msg-mail', '', spec && share ? '' : 'pri')}`}
+        ${spec && !later && !gmail ? btn('Download PDF', 'msg-pdf') : ''}
+        ${spec && share && !later && !gmail ? `<button class="btn pri" data-act="msg-share" id="msg-share">Share PDF + text</button>` : ''}
+        ${alt}${main}
       </div>
     </div>`, true);
-  if (spec && share) preparePdf(d);
+  if (spec && share && !later && !gmail) preparePdf(d);
 }
 
 /* ---------- PDF files (for sharing / downloading without the print dialog) ---------- */
@@ -183,7 +195,7 @@ function pdfLibs() {
   ]).catch(e => { _pdfLibs = null; throw e; }));
 }
 
-async function specToPdfFile(spec) {
+async function specToPdfFile(spec, o = {}) {
   await pdfLibs();
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const root = $('#pdf-root');
@@ -192,9 +204,9 @@ async function specToPdfFile(spec) {
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const pages = $$('.doc-page', root);
     for (let i = 0; i < pages.length; i++) {
-      const canvas = await window.html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true });
+      const canvas = await window.html2canvas(pages[i], { scale: o.scale || 2, backgroundColor: '#ffffff', logging: false, useCORS: true });
       if (i) pdf.addPage();
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+      pdf.addImage(canvas.toDataURL('image/jpeg', o.quality || 0.92), 'JPEG', 0, 0, 210, 297);
     }
     return new File([pdf.output('blob')], safeName(spec.filename) + '.pdf', { type: 'application/pdf' });
   } finally { root.innerHTML = ''; }
@@ -223,14 +235,14 @@ function setShareBtn(d) {
 /* ---------- logging what was sent ---------- */
 function nowStamp() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
 
-function logSent(p, d, via) {
+function logSent(p, d, via, at) {
   const tpl = tplById(d.templateId), spec = d.doc !== 'none' ? msgSpec(p, d) : null;
   const st = p.stages.find(s => s.id === d.stageId);
   const wa = d.channel === 'whatsapp';
   /* an earlier message still waiting on the same stage is now followed up */
   p.messages.forEach(x => { if (x.status === 'Waiting' && x.stageId && x.stageId === d.stageId && x.wait === tpl.wait) x.status = 'Followed up'; });
   p.messages.push({
-    id: uid('msg'), at: nowStamp(), channel: wa ? 'WhatsApp' : 'Email', via, to: wa ? d.wa : d.email,
+    id: uid('msg'), at: at || nowStamp(), channel: wa ? 'WhatsApp' : 'Email', via, to: wa ? d.wa : d.email,
     templateId: tpl.id, title: tpl.name, stageId: d.stageId || '', doc: d.doc, file: spec ? safeName(spec.filename) + '.pdf' : '',
     subject: wa ? '' : d.subject, text: d.text, due: tpl.wait ? d.due : '', wait: tpl.wait || '', status: tpl.wait && d.due ? 'Waiting' : 'Sent', doneDate: ''
   });
@@ -411,6 +423,7 @@ function vMessages() {
     <div class="stat"><span>Messages sent</span><b>${all.length}</b></div>
     <div class="stat"><span>This month</span><b>${all.filter(r => r.x.at.startsWith(todayISO().slice(0, 7))).length}</b></div>
   </div>
+  ${secScheduled()}
   <section class="card"><div class="card-h"><h3>Timers</h3><span class="mut sm">Waiting on clients, and your own deadlines</span></div>
     ${rows.length ? `<div class="tms">${rows.map(timerRowHtml).join('')}</div>` : '<p class="mut sm">No running timers. Send a bill or set a date on a project to start one.</p>'}</section>
   <section class="card"><div class="card-h"><h3>Sent messages</h3></div>
@@ -453,7 +466,7 @@ function messageAction(act, a, p0) {
     case 'msg-share': {
       if (!d.file) return true;
       const tpl = tplById(d.templateId);
-      navigator.share({ files: [d.file], text: d.text, title: tpl.name }).then(() => { logSent(p, d, 'share'); done('Sent and logged — the timer has started'); })
+      navigator.share({ files: [d.file], text: d.text, title: tpl.name, sdPhone: d.channel === 'whatsapp' ? waNumber(d.wa) : '' }).then(() => { logSent(p, d, 'share'); finishReminder(d); done(window.SD_APP === 'mac' && d.channel === 'whatsapp' && waNumber(d.wa) ? 'Logged. In WhatsApp press ⌘V to attach the PDF, then send.' : 'Sent and logged — the timer has started'); })
         .catch(e => { if (e && e.name !== 'AbortError') toast('Sharing failed — use Download PDF instead', 'err'); });
       return true;
     }
@@ -461,7 +474,7 @@ function messageAction(act, a, p0) {
       const n = waNumber(d.wa);
       if (!n) { toast('Add the WhatsApp number first', 'err'); return true; }
       window.open(`https://wa.me/${n}?text=${encodeURIComponent(d.text)}`, '_blank', 'noopener');
-      logSent(p, d, 'whatsapp');
+      logSent(p, d, 'whatsapp'); finishReminder(d);
       done(d.doc !== 'none' && !(d.file && canShareFiles()) ? 'Logged. Attach the downloaded PDF in the chat, then press send.' : 'Logged — press send in WhatsApp');
       return true;
     }
@@ -470,11 +483,11 @@ function messageAction(act, a, p0) {
       const e = encodeURIComponent;
       const url = act === 'msg-gmail' ? `https://mail.google.com/mail/?view=cm&fs=1&to=${e(d.email)}&su=${e(d.subject)}&body=${e(d.text)}` : `mailto:${d.email}?subject=${e(d.subject)}&body=${e(d.text)}`;
       if (act === 'msg-gmail') window.open(url, '_blank', 'noopener'); else location.href = url;
-      logSent(p, d, act === 'msg-gmail' ? 'gmail' : 'email');
+      logSent(p, d, act === 'msg-gmail' ? 'gmail' : 'email'); finishReminder(d);
       done(d.doc !== 'none' ? 'Logged. Attach the downloaded PDF to the email, then send.' : 'Logged — press send in your email');
       return true;
     }
-    case 'msg-mark': logSent(p, d, 'manual'); done('Logged as sent — the timer has started'); return true;
+    case 'msg-mark': logSent(p, d, 'manual'); finishReminder(d); done('Logged as sent — the timer has started'); return true;
     case 'msg-done': { const x = p.messages.find(m => m.id === a.dataset.id); if (x) { x.status = 'Done'; x.doneDate = todayISO(); } p.updated = todayISO(); Store.save(true); rerenderView(); toast('Marked done'); return true; }
     case 'msg-follow': { const x = p.messages.find(m => m.id === a.dataset.id); if (!x) return true;
       openSend(p, { templateId: x.wait === 'payment' ? 't-reminder' : x.templateId, stageId: x.stageId || undefined, channel: x.channel === 'Email' ? 'email' : 'whatsapp' }); return true; }

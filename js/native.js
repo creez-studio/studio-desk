@@ -20,11 +20,18 @@
     const a = e.target.closest && e.target.closest('a[target="_blank"]');
     if (a && a.href) { e.preventDefault(); send({ type: 'open', url: a.href }); }
   }, true);
-  if (droid) {                                       // the Android web view has no share sheet of its own
+  /* apps from version 2 add: sharing on Mac, the client's chat on Android, and reminders */
+  const ver = +((navigator.userAgent.match(/StudioDesk\/(\d+)/) || [])[1] || 1);
+  window.SD_APP_VERSION = ver;
+  if (droid || ver >= 2) {
     navigator.canShare = d => !!d;
     navigator.share = async d => {
       const f = (d && d.files || [])[0];
-      send({ type: 'share', text: d.text || '', title: d.title || '', name: f ? f.name : '', mime: f ? f.type : '', data: f ? await base64(f) : '' });
+      send({ type: 'share', text: d.text || '', title: d.title || '', phone: d.sdPhone || '', name: f ? f.name : '', mime: f ? f.type : '', data: f ? await base64(f) : '' });
     };
+  }
+  if (ver >= 2) {
+    window.sdNativeReminders = items => send({ type: 'reminders', items });
+    window.sdNativeDue = r => send({ type: 'due', id: r.id, title: r.title, body: r.body });
   }
 })();

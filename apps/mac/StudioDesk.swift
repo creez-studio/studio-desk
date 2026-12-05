@@ -1,8 +1,10 @@
 // Studio Desk for Mac — a native window around the Studio Desk website.
 // Your projects stay in sync with the phone and browser through your sign-in.
 // Files the site saves (PDFs, backups) go to Downloads; printing uses the Mac print dialog.
+// WhatsApp links open the WhatsApp app directly, and WhatsApp messages set for later arrive as notifications.
 import AppKit
 import WebKit
+import UserNotifications
 
 let homeURL = URL(string: UserDefaults.standard.string(forKey: "StartURL") ?? "https://creez-studio.github.io/studio-desk/")!
 
@@ -12,13 +14,43 @@ func isApp(_ url: URL) -> Bool {
   return url.path.hasPrefix(homeURL.path) || url.path + "/" == homeURL.path
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+#if TESTING   // test builds record what they would open instead of opening it
+func testLog(_ s: String) {
+  guard let p = ProcessInfo.processInfo.environment["SD_TEST_LOG"] else { return }
+  let line = s + "\n"
+  if let h = FileHandle(forWritingAtPath: p) { h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); h.closeFile() } else { try? line.write(toFile: p, atomically: true, encoding: .utf8) }
+}
+#endif
+
+func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")) ?? "" }
+
+/* wa.me / api.whatsapp.com links → the WhatsApp app itself (no browser page, no "Allow" prompt) */
+func whatsappDirect(_ u: URL) -> URL? {
+  guard let host = u.host?.lowercased(), ["wa.me", "api.whatsapp.com", "web.whatsapp.com", "whatsapp.com", "www.whatsapp.com"].contains(host),
+        let probe = URL(string: "whatsapp://send"), NSWorkspace.shared.urlForApplication(toOpen: probe) != nil else { return nil }
+  var phone = host == "wa.me" ? u.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) : "", text = ""
+  for q in URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems ?? [] {
+    if q.name == "phone" { phone = q.value ?? "" }
+    if q.name == "text" { text = q.value ?? "" }
+  }
+  phone = phone.filter { $0.isNumber }
+  return URL(string: "whatsapp://send?" + (phone.isEmpty ? "" : "phone=\(phone)&") + "text=" + enc(text))
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate, UNUserNotificationCenterDelegate {
   var window: NSWindow!
   var web: WKWebView!
+  var pendingRemind: String?
+  var pageReady = false
+  var notifyAllowed = false
+  var askedNotify = false
+
+  func applicationWillFinishLaunching(_ note: Notification) { UNUserNotificationCenter.current().delegate = self }
 
   func applicationDidFinishLaunching(_ note: Notification) {
     buildMenu()
     let cfg = WKWebViewConfiguration()
+    cfg.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 StudioDesk/2"   // tells the site this app can share and remind
     cfg.websiteDataStore = .default()
     cfg.userContentController.add(self, name: "sd")
     cfg.preferences.javaScriptCanOpenWindowsAutomatically = true
@@ -39,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     window.makeKeyAndOrderFront(nil)
     web.load(URLRequest(url: homeURL))
     NSApp.activate(ignoringOtherApps: true)
+    UNUserNotificationCenter.current().getNotificationSettings { s in DispatchQueue.main.async { self.notifyAllowed = s.authorizationStatus == .authorized } }
   }
 
   /* closing the window keeps the app running, like Mail; clicking the Dock icon brings it back */
@@ -108,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let scheme = url.scheme?.lowercased() ?? ""
     if action.shouldPerformDownload { return decisionHandler(.download) }
     if ["about", "blob", "data"].contains(scheme) || isApp(url) || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
-    NSWorkspace.shared.open(url)
+    openOutside(url)
     decisionHandler(.cancel)
   }
   func webView(_ w: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
@@ -129,8 +162,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
   }
   func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
 
-  #if TESTING   // test builds only: run a script from SD_TEST_JS after the page loads and write the result to SD_TEST_OUT
   func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
+    pageReady = w.url?.scheme != "about"
+    if pageReady, let id = pendingRemind { pendingRemind = nil; openReminder(id) }
+    #if TESTING   // test builds only: run a script from SD_TEST_JS after the page loads and write the result to SD_TEST_OUT
     let env = ProcessInfo.processInfo.environment
     guard let path = env["SD_TEST_JS"], let js = try? String(contentsOfFile: path, encoding: .utf8), let out = env["SD_TEST_OUT"], w.url?.scheme != "about" else { return }
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
@@ -140,8 +175,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         try? text.write(toFile: out, atomically: true, encoding: .utf8)
       }
     }
+    #endif
   }
-  #endif
 
   // MARK: alert, confirm, prompt, file picker
   func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
@@ -176,11 +211,103 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       } catch { alert("Could not save \(url.lastPathComponent)", error.localizedDescription) }
     case "print": printPage()
     case "open": if let s = b["url"] as? String, let u = URL(string: s) { openURL(u) }
+    case "share": share(b)
+    case "reminders": setReminders(b["items"] as? [[String: Any]] ?? [])
+    case "due":
+      #if TESTING
+      testLog("due " + (b["id"] as? String ?? "")); return
+      #endif
+      NSApp.requestUserAttention(.criticalRequest)                  // the Dock icon bounces until you look
+      if !notifyAllowed && !window.isVisible { window.orderFrontRegardless() }   // no notifications allowed: show the reminder bar
     default: break
     }
   }
 
-  func openURL(_ u: URL) { if isApp(u) { web.load(URLRequest(url: u)) } else { NSWorkspace.shared.open(u) } }
+  func openURL(_ u: URL) { if isApp(u) { web.load(URLRequest(url: u)) } else { openOutside(u) } }
+  func openOutside(_ u: URL) {
+    #if TESTING
+    testLog("open " + (whatsappDirect(u) ?? u).absoluteString); return
+    #else
+    NSWorkspace.shared.open(whatsappDirect(u) ?? u)
+    #endif
+  }
+
+  /* Share PDF + text. With a WhatsApp number: open that chat with the text and put the PDF on the clipboard (⌘V attaches it).
+     Otherwise the Mac share menu (Mail, Messages, AirDrop, WhatsApp…). */
+  func share(_ b: [String: Any]) {
+    let text = b["text"] as? String ?? "", phone = (b["phone"] as? String ?? "").filter { $0.isNumber }
+    var file: URL?
+    if let data = Data(base64Encoded: b["data"] as? String ?? ""), !data.isEmpty {
+      let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Studio Desk", isDirectory: true)
+      try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      var name = (b["name"] as? String ?? "document.pdf").replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+      if name.isEmpty || name.hasPrefix(".") { name = "document.pdf" }
+      let u = dir.appendingPathComponent(name)
+      if (try? data.write(to: u)) != nil { file = u }
+    }
+    if !phone.isEmpty, let chat = whatsappDirect(URL(string: "https://wa.me/\(phone)?text=" + enc(text))!) {
+      #if TESTING
+      testLog("share-wa " + chat.absoluteString.prefix(60) + " file=" + (file?.lastPathComponent ?? "") + " bytes=\((try? Data(contentsOf: file!).count) ?? 0)"); return
+      #endif
+      if let f = file { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([f as NSURL]) }
+      NSWorkspace.shared.open(chat)
+      return
+    }
+    var items: [Any] = []
+    if let f = file { items.append(f) }
+    if !text.isEmpty { items.append(text) }
+    if file != nil && !text.isEmpty { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }  // some apps take only the file
+    #if TESTING
+    testLog("share-picker items=\(items.count)"); return
+    #endif
+    let picker = NSSharingServicePicker(items: items)
+    showWindow()
+    picker.show(relativeTo: NSRect(x: web.bounds.midX - 1, y: web.bounds.midY, width: 2, height: 2), of: web, preferredEdge: .minY)
+  }
+
+  // MARK: reminders for WhatsApp messages set to go later
+  func setReminders(_ items: [[String: Any]]) {
+    let center = UNUserNotificationCenter.current()
+    center.getPendingNotificationRequests { old in
+      center.removePendingNotificationRequests(withIdentifiers: old.map { $0.identifier }.filter { $0.hasPrefix("sd-") })
+      let now = Date()
+      for it in items {
+        guard let id = it["id"] as? String, let ms = it["at"] as? Double else { continue }
+        let date = Date(timeIntervalSince1970: ms / 1000)
+        guard date > now else { continue }
+        let c = UNMutableNotificationContent()
+        c.title = it["title"] as? String ?? "Studio Desk"
+        c.body = it["body"] as? String ?? ""
+        c.sound = .default
+        c.userInfo = ["id": id]
+        let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        center.add(UNNotificationRequest(identifier: "sd-" + id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+      }
+      #if TESTING
+      testLog("reminders \(items.count) first=" + ((items.first?["title"] as? String) ?? ""))
+      #endif
+    }
+    #if TESTING
+    return
+    #endif
+    if !items.isEmpty && !askedNotify {
+      askedNotify = true
+      center.requestAuthorization(options: [.alert, .sound, .badge]) { ok, _ in DispatchQueue.main.async { self.notifyAllowed = ok } }
+    }
+  }
+  func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+    done([.banner, .sound])
+  }
+  func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+    if let id = r.notification.request.content.userInfo["id"] as? String {
+      DispatchQueue.main.async { self.showWindow(); NSApp.activate(ignoringOtherApps: true); if self.pageReady { self.openReminder(id) } else { self.pendingRemind = id } }
+    }
+    done()
+  }
+  func openReminder(_ id: String) {
+    let safe = id.filter { $0.isLetter || $0.isNumber || $0 == "-" }
+    web.evaluateJavaScript("location.hash = '#/remind/\(safe)'")
+  }
 
   func uniqueDownload(_ raw: String) -> URL {
     let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]

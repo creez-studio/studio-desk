@@ -47,6 +47,7 @@ function getRoot(name) {
 function route() {
   const h = location.hash.replace(/^#\/?/, '') || 'dashboard';
   const [view, id] = h.split('/');
+  if (view === 'remind') { history.replaceState(null, '', '#/messages'); route(); if (id) openReminder(id); return; }
   if (view !== UI.view || (id || null) !== UI.id) { UI.tab = 'quote'; UI.billStage = null; UI.etab = 'track'; }
   if (UI.pending) { UI.tab = UI.pending.tab || 'quote'; UI.billStage = UI.pending.stage || null; if (UI.pending.etab) UI.etab = UI.pending.etab; UI.pending = null; }
   UI.view = view; UI.id = id || null;
@@ -431,6 +432,7 @@ function vProfile() {
       <p class="mut sm">Numbers look like <b>${esc(pr.prefix)}-${new Date().getFullYear()}-NM01</b> — prefix, year, client initials, count.</p>
     </section>
     ${accountCard()}
+    ${mailCard()}
     ${backupCard()}
   </div>`;
 }
@@ -850,7 +852,7 @@ function onClick(e) {
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
     case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), backupName()); break;
-    default: if (trackerAction(act, a, p) || statusAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
+    default: if (trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
     case 'reset-all': if (!confirm('Erase all clients, projects and settings and start again? If you are signed in, your online copy is erased too. Export a backup first.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }
@@ -874,6 +876,7 @@ function boot() {
   route();
   initBackup();
   if (mode === 'owner') initSync();
+  initSchedule();
   /* an invite or setup link opened while the app is already showing */
   window.addEventListener('hashchange', () => { if (/^#\/(join|setup|status)\//.test(location.hash)) location.reload(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => schedulePreview());

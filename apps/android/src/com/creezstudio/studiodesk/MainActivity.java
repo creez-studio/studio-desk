@@ -23,11 +23,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
 
 /* Studio Desk for Android: the Studio Desk website in a full-screen app.
-   Files it saves go to Downloads/Studio Desk; Share and Print use the phone's own share sheet and print service. */
+   Files it saves go to Downloads/Studio Desk; Share and Print use the phone's own share sheet and print service.
+   WhatsApp links open the WhatsApp app, Share sends the PDF straight into the client's chat,
+   and WhatsApp messages set for later come back as notifications. */
 public class MainActivity extends Activity {
   static final String HOME = "https://creez-studio.github.io/studio-desk/";
   static final int PICK_FILE = 7;
@@ -49,7 +52,7 @@ public class MainActivity extends Activity {
     s.setSupportMultipleWindows(false);
     s.setJavaScriptCanOpenWindowsAutomatically(true);
     s.setTextZoom(100);
-    s.setUserAgentString(s.getUserAgentString() + " StudioDeskApp/1.0");
+    s.setUserAgentString(s.getUserAgentString() + " StudioDeskApp/1.1 StudioDesk/2");   // tells the site this app can remind
     CookieManager.getInstance().setAcceptCookie(true);
     WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
     web.addJavascriptInterface(new Bridge(), "SDNative");
@@ -88,7 +91,15 @@ public class MainActivity extends Activity {
 
   @Override protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
-    if (isApp(i.getData())) web.loadUrl(i.getData().toString());
+    Uri d = i.getData();
+    if (!isApp(d)) return;
+    String frag = d.getFragment();
+    String cur = web.getUrl();
+    /* a reminder tapped while the app is open: jump to it without reloading */
+    if (frag != null && frag.startsWith("/remind/") && cur != null && isApp(Uri.parse(cur))) {
+      String id = frag.substring(8).replaceAll("[^A-Za-z0-9-]", "");
+      web.evaluateJavascript("location.hash = '#/remind/" + id + "'", null);
+    } else web.loadUrl(d.toString());
   }
   @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
   @Override protected void onPause() {
@@ -109,7 +120,21 @@ public class MainActivity extends Activity {
     }
   }
 
+  static boolean isWhatsApp(Uri u) {
+    String h = u.getHost() == null ? "" : u.getHost().toLowerCase();
+    return "wa.me".equals(h) || "api.whatsapp.com".equals(h) || "web.whatsapp.com".equals(h) || "whatsapp".equals(u.getScheme());
+  }
+  /* start an intent in WhatsApp, else WhatsApp Business; false if neither is installed */
+  boolean inWhatsApp(Intent i) {
+    for (String pkg : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) {
+      try { startActivity(new Intent(i).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; }
+      catch (ActivityNotFoundException e) { /* try the next one */ }
+    }
+    return false;
+  }
+
   void openOutside(Uri u) {
+    if (isWhatsApp(u) && inWhatsApp(new Intent(Intent.ACTION_VIEW, u))) return;
     try {
       Intent i = "mailto".equals(u.getScheme()) ? new Intent(Intent.ACTION_SENDTO, u) : new Intent(Intent.ACTION_VIEW, u);
       startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -140,6 +165,9 @@ public class MainActivity extends Activity {
           Uri u = data.isEmpty() ? null : save(name, mime, data);
           Intent send = new Intent(Intent.ACTION_SEND).setType(u != null ? mime : "text/plain").putExtra(Intent.EXTRA_TEXT, m.optString("text"));
           if (u != null) send.putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          String phone = m.optString("phone").replaceAll("[^0-9]", "");
+          /* with the client's number: straight into their WhatsApp chat, PDF and text together */
+          if (!phone.isEmpty() && inWhatsApp(new Intent(send).putExtra("jid", phone + "@s.whatsapp.net"))) break;
           startActivity(Intent.createChooser(send, m.optString("title", "Share")));
           break;
         }
@@ -148,6 +176,14 @@ public class MainActivity extends Activity {
           PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
           pm.print(title, web.createPrintDocumentAdapter(title),
             new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build());
+          break;
+        }
+        case "reminders": {
+          JSONArray items = m.optJSONArray("items");
+          ReminderReceiver.set(this, items == null ? new JSONArray() : items);
+          if (items != null && items.length() > 0 && android.os.Build.VERSION.SDK_INT >= 33
+              && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 9);
           break;
         }
         case "open": {

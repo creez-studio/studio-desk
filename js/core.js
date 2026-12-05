@@ -60,6 +60,7 @@ function normaliseProject(p) {
   p.reviews = p.reviews || [];
   if (p.shared == null) p.shared = true;
   p.messages = p.messages || [];
+  p.scheduled = p.scheduled || [];
   p.extensions = p.extensions || [];
   p.deliverables.forEach(d => { if (d.dueDate == null) d.dueDate = ''; });
   if (p.revisionsIncluded == null || p.revisionsIncluded === '') p.revisionsIncluded = 3;

@@ -39,7 +39,7 @@ Quotations, bills, invoices and domain/hosting sheets for web-design clients, in
 ## Apps (Mac, Android, Windows)
 The apps open the same online Studio Desk in their own window, so every website update reaches them without reinstalling. Sign in once; projects sync with every device.
 - **Mac:** `apps/mac/build.sh` → `dist/Studio Desk.dmg`. Open it and drag Studio Desk to Applications. PDFs and backups save to Downloads; Print opens the Mac print dialog (PDF → Save as PDF).
-- **Android:** `apps/android/build.sh` → `dist/Studio-Desk.apk` (Android 10 or later). Files save to Downloads/Studio Desk; *Share PDF + text* opens the phone's share sheet. The signing key is in `private/`: keep it, because updates must use the same key.
+- **Android:** `VERSION_CODE=2 VERSION_NAME=1.1 apps/android/build.sh` → `dist/Studio-Desk.apk` (Android 10 or later; raise the numbers for each new build). Files save to Downloads/Studio Desk; *Share PDF + text* opens the phone's share sheet. The signing key is in `private/`: keep it, because updates must use the same key.
 - **Windows:** built by GitHub Actions (*Build Windows app*) → `StudioDesk.exe`. Needs Windows 10 or 11.
 - Without the apps, the site can also be installed from the browser: Chrome/Edge → *Install Studio Desk*, iPhone Safari → Share → *Add to Home Screen*.
 
@@ -69,8 +69,13 @@ The apps open the same online Studio Desk in their own window, so every website 
 
 ## Messages (WhatsApp & email)
 - **Send message** on a project (or **Send** next to Save PDF) writes the message from a template: client name, amount, pay-by date, UPI, links and the stage's work are filled in. Edit the text freely.
-- **WhatsApp** opens the chat with the text ready. **Email** opens Gmail or your email app.
-- **The PDF:** on a phone, *Share PDF + text* sends the file and message together. On a computer, *Download PDF*, then drag the file into the chat or email (browsers can't attach files to these links).
+- **WhatsApp** opens the chat with the text ready. In the Mac, Android and Windows apps it opens the WhatsApp app directly, with no browser page. **Email** sends from your Gmail once it is connected (see below), or opens your email app.
+- **Send later:** pick a date and time in the send window.
+  - **Email** goes out from your Gmail at that time by itself, with the PDF attached, even when all your devices are off (the server checks every 5 minutes, and tries a failed email 3 times).
+  - **WhatsApp** can't be sent by an app on its own, so you get a reminder at that time (a notification in the Mac and Android apps, a bar inside Studio Desk elsewhere). Tap it and the chat opens with the message ready; you press send.
+  - Everything waiting is listed under **Scheduled** on the Messages page, where you can cancel it. The timer starts when the message actually goes.
+- **Connect Gmail** (My profile → Email from your Gmail): turn on 2-Step Verification, create an app password at myaccount.google.com/apppasswords, and paste it in. It is stored encrypted on your server and only used to send. Cancel it any time on the same Google page.
+- **The PDF:** emails sent through Gmail attach it automatically. On Android, *Share PDF + text* puts the file and message straight into the client's WhatsApp chat. In the Mac app, *Share* opens the chat with the text and copies the PDF, so ⌘V attaches it. On a computer, *Download PDF*, then drag the file into the chat or email (browsers can't attach files to these links).
 - Nothing is sent without you pressing send. Every message is logged with its date, and a **timer** runs to its reply-by or pay-by date.
 - **Follow up** sends a reminder. **Change date** records an extension (who asked, why, old → new date) and restarts the timer.
 - Deliverables have their own **submission dates**. Timers for everything show on the Dashboard and the **Messages** page, where you can also edit the templates.
@@ -94,5 +99,7 @@ Prices are plain numbers. Text such as `1*` or `≈ 199` is kept as written. `Re
 - `js/hosting.js`: Excel import/export and the AI prompt
 - `js/app.js`: the screens
 - `js/cloud.js`: sign-in, sync and the client view
+- `js/schedule.js`: sending through Gmail, Send later, WhatsApp reminders
+- `js/native.js`: what the Mac and Android apps add (saving, printing, sharing, notifications)
 - `js/config.js`: address of the sync server
 - `server/`: the Cloudflare Worker and database tables. Secrets (`PEPPER`, `SETUP_CODE`) are set in Cloudflare, never in this repository.

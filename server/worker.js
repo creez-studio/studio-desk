@@ -3,10 +3,13 @@
    a filtered, read-only view of their own projects. No secrets live in this file:
    PEPPER and SETUP_CODE are Worker secrets, ALLOWED_ORIGINS is a Worker variable. */
 
+import { connect } from 'cloudflare:sockets';
+
 const SESSION_DAYS = 30;
 const INVITE_DAYS = 14;
 const HISTORY_KEEP = 20;
 const MAX_DATA = 1_800_000;          // a D1 row holds about 2 MB
+const MAX_REQUEST = 2_600_000;       // an email with its PDF is the largest request
 const WINDOW = 15 * 60 * 1000;
 
 const enc = new TextEncoder();
@@ -132,6 +135,113 @@ async function workspace(env, ownerId) {
   const row = await env.DB.prepare('SELECT data, version, updated FROM workspaces WHERE owner_id = ?').bind(ownerId).first();
   return row ? { data: JSON.parse(row.data), version: row.version, updated: row.updated } : { data: null, version: 0, updated: 0 };
 }
+
+/* ---------- email through the owner's Gmail (app password, SMTP over TLS) ---------- */
+const b64bytes = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+const b64text = s => b64bytes(enc.encode(s));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const emails = v => String(v || '').split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+
+async function mailKey(env) {
+  return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', enc.encode(env.PEPPER + ':mail-key')), 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function seal(env, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return b64bytes(iv) + '.' + b64bytes(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await mailKey(env), enc.encode(text))));
+}
+async function unseal(env, box) {
+  const [iv, ct] = box.split('.');
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, await mailKey(env), unb64(ct)));
+}
+
+function mimeMessage(m) {
+  const word = s => {                 // non-English text in headers, folded so no line passes 998 characters
+    if (/^[\x20-\x7e]*$/.test(s) && s.length < 900) return s;
+    const ch = Array.from(s), parts = [];
+    for (let i = 0; i < ch.length; i += 30) parts.push('=?UTF-8?B?' + b64text(ch.slice(i, i + 30).join('')) + '?=');
+    return parts.join('\r\n ');
+  };
+  const wrap = s => s.replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '');
+  const head = ['From: ' + word(m.fromName) + ' <' + m.from + '>', 'To: ' + m.to.join(', '), 'Subject: ' + word(m.subject),
+    'Date: ' + new Date().toUTCString(), 'Message-ID: <' + random(16) + '@studio-desk>', 'MIME-Version: 1.0'];
+  const text = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(b64text(m.text.replace(/\r?\n/g, '\r\n')))];
+  if (!m.att) return [...head, ...text].join('\r\n');
+  const b = 'sd-' + random(12), raw = String(m.att.name).replace(/["\\\r\n]/g, ''), name = /^[\x20-\x7e]*$/.test(raw) ? raw : '=?UTF-8?B?' + b64text(raw) + '?=';
+  return [...head, 'Content-Type: multipart/mixed; boundary="' + b + '"', '', '--' + b, ...text, '--' + b,
+    'Content-Type: application/pdf; name="' + name + '"', 'Content-Transfer-Encoding: base64', 'Content-Disposition: attachment; filename="' + name + '"', '',
+    wrap(m.att.data), '--' + b + '--', ''].join('\r\n');
+}
+
+/* log in to Gmail and, when a message is given, send it */
+async function smtp(user, pass, message) {
+  const sock = connect({ hostname: 'smtp.gmail.com', port: 465 }, { secureTransport: 'on' });
+  const w = sock.writable.getWriter(), r = sock.readable.getReader(), dec = new TextDecoder();
+  let buf = '';
+  const reply = async () => {
+    for (;;) {
+      const lines = buf.split('\r\n');
+      for (let i = 0; i < lines.length - 1; i++) if (/^\d{3} /.test(lines[i])) { buf = lines.slice(i + 1).join('\r\n'); return { code: +lines[i].slice(0, 3), text: lines.slice(0, i + 1).join(' ') }; }
+      const { value, done } = await r.read();
+      if (done) throw new Fail(502, 'Gmail closed the connection.');
+      buf += dec.decode(value, { stream: true });
+    }
+  };
+  const cmd = async (line, ok) => {
+    if (line != null) await w.write(enc.encode(line + '\r\n'));
+    const res = await reply();
+    if (!ok.includes(res.code)) {
+      if (res.code === 535 || res.code === 534) throw new Fail(400, 'Gmail did not accept the address or app password. Check both and try again.');
+      throw new Fail(502, 'Gmail refused the email: ' + res.text.slice(0, 200));
+    }
+    return res;
+  };
+  try {
+    await cmd(null, [220]);
+    await cmd('EHLO studio-desk', [250]);
+    await cmd('AUTH PLAIN ' + b64text('\0' + user + '\0' + pass), [235]);
+    if (message) {
+      await cmd('MAIL FROM:<' + user + '>', [250]);
+      for (const to of message.to) await cmd('RCPT TO:<' + to + '>', [250, 251]);
+      await cmd('DATA', [354]);
+      await w.write(enc.encode(mimeMessage({ ...message, from: user }).replace(/\r\n\./g, '\r\n..') + '\r\n.\r\n'));
+      await cmd(null, [250]);
+    }
+    await cmd('QUIT', [221]).catch(() => {});
+  } finally { try { await sock.close(); } catch (e) { /* already closed */ } }
+}
+
+async function mailSettings(env, ownerId) {
+  const row = await env.DB.prepare('SELECT * FROM mail_settings WHERE owner_id = ?').bind(ownerId).first();
+  return row ? { address: row.address, fromName: row.from_name, pass: await unseal(env, row.secret) } : null;
+}
+
+async function sendQueued(env, row) {
+  const cfg = await mailSettings(env, row.owner_id);
+  if (!cfg) throw new Fail(400, 'Gmail is not connected.');
+  await smtp(cfg.address, cfg.pass, { fromName: cfg.fromName, to: emails(row.to_addr), subject: row.subject, text: row.body, att: row.att_data ? { name: row.att_name, data: row.att_data } : null });
+}
+
+/* every 5 minutes: send what is due; a failed email is tried 3 times, 10 minutes apart */
+async function runQueue(env) {
+  const now = Date.now();
+  const due = await env.DB.prepare("SELECT * FROM mail_queue WHERE status = 'scheduled' AND send_at <= ? ORDER BY send_at LIMIT 8").bind(now).all();
+  for (const row of due.results) {
+    const claim = await env.DB.prepare("UPDATE mail_queue SET status = 'sending' WHERE id = ? AND status = 'scheduled'").bind(row.id).run();
+    if (!claim.meta.changes) continue;
+    try {
+      await sendQueued(env, row);
+      await env.DB.prepare("UPDATE mail_queue SET status = 'sent', sent_at = ?, att_data = NULL, error = NULL WHERE id = ?").bind(Date.now(), row.id).run();
+    } catch (e) {
+      const tries = row.tries + 1, msg = String(e.message || e).slice(0, 300);
+      await env.DB.prepare('UPDATE mail_queue SET status = ?, tries = ?, error = ?, send_at = ? WHERE id = ?')
+        .bind(tries < 3 ? 'scheduled' : 'failed', tries, msg, Date.now() + 10 * 60000, row.id).run();
+    }
+  }
+  await env.DB.prepare("DELETE FROM mail_queue WHERE status IN ('sent', 'failed', 'cancelled') AND created < ?").bind(now - 120 * 864e5).run();
+  await env.DB.prepare("UPDATE mail_queue SET status = 'scheduled' WHERE status = 'sending' AND send_at < ?").bind(now - 30 * 60000).run();
+}
+
+const queueRow = x => ({ id: x.id, projectId: x.project_id, label: x.label, to: x.to_addr, subject: x.subject, sendAt: x.send_at, status: x.status, error: x.error, sentAt: x.sent_at, file: x.att_name || '' });
 
 /* ---------- routes ---------- */
 const routes = {
@@ -266,6 +376,58 @@ const routes = {
     return startSession(env, u);
   },
 
+  /* owner: email through Gmail */
+  'GET /mail': async (env, req) => {
+    const u = await requireUser(env, req, 'owner');
+    const s = await env.DB.prepare('SELECT address, from_name FROM mail_settings WHERE owner_id = ?').bind(u.id).first();
+    const q = await env.DB.prepare('SELECT id, project_id, label, to_addr, subject, send_at, status, error, sent_at, att_name FROM mail_queue WHERE owner_id = ? ORDER BY send_at DESC LIMIT 60').bind(u.id).all();
+    return { connected: !!s, address: s ? s.address : '', fromName: s ? s.from_name : '', queue: q.results.map(queueRow) };
+  },
+
+  'POST /mail/connect': async (env, req, b) => {
+    const u = await requireUser(env, req, 'owner');
+    await guard(env, 'mail:' + u.id, 10);
+    const address = norm(b.address), pass = String(b.appPassword || '').replace(/\s+/g, ''), fromName = String(b.fromName || u.name).trim().slice(0, 80) || u.name;
+    if (!isEmail(address)) throw new Fail(400, 'Enter your Gmail address.');
+    if (pass.length < 12 || pass.length > 64) throw new Fail(400, 'Paste the 16-letter app password from Google.');
+    try { await smtp(address, pass, null); } catch (e) { await miss(env, 'mail:' + u.id); throw e; }
+    await env.DB.prepare('INSERT INTO mail_settings (owner_id, address, from_name, secret, updated) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(owner_id) DO UPDATE SET address = ?2, from_name = ?3, secret = ?4, updated = ?5')
+      .bind(u.id, address, fromName, await seal(env, pass), Date.now()).run();
+    return { connected: true, address, fromName };
+  },
+
+  'POST /mail/disconnect': async (env, req) => {
+    const u = await requireUser(env, req, 'owner');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM mail_settings WHERE owner_id = ?').bind(u.id),
+      env.DB.prepare("UPDATE mail_queue SET status = 'cancelled', att_data = NULL WHERE owner_id = ? AND status = 'scheduled'").bind(u.id)
+    ]);
+    return { ok: true };
+  },
+
+  'POST /mail/send': async (env, req, b) => {
+    const u = await requireUser(env, req, 'owner');
+    const to = emails(b.to), subject = String(b.subject || '').slice(0, 300), text = String(b.text || '').slice(0, 50000);
+    if (!to.length || to.length > 5 || !to.every(isEmail)) throw new Fail(400, 'Enter a valid email address.');
+    const att = b.attachment && b.attachment.data ? { name: String(b.attachment.name || 'document.pdf').slice(0, 150), data: String(b.attachment.data) } : null;
+    if (att && !/^[A-Za-z0-9+/=]+$/.test(att.data)) throw new Fail(400, 'The PDF could not be read.');
+    if (att && att.data.length > MAX_DATA) throw new Fail(413, 'The PDF is too large to email (over 1.3 MB).');
+    const sendAt = Number(b.sendAt) || 0, now = Date.now(), later = sendAt > now + 60000;
+    if (later && sendAt > now + 366 * 864e5) throw new Fail(400, 'Choose a time within the next year.');
+    const row = { id: 'm-' + random(8), owner_id: u.id, project_id: String(b.projectId || ''), label: String(b.label || '').slice(0, 120), to_addr: to.join(', '), subject, body: text, att_name: att ? att.name : null, att_data: att ? att.data : null, send_at: later ? sendAt : now, tries: 0 };
+    if (!later) await sendQueued(env, row);
+    await env.DB.prepare('INSERT INTO mail_queue (id, owner_id, project_id, label, to_addr, subject, body, att_name, att_data, send_at, status, sent_at, tries, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)')
+      .bind(row.id, u.id, row.project_id, row.label, row.to_addr, subject, text, row.att_name, later ? row.att_data : null, row.send_at, later ? 'scheduled' : 'sent', later ? null : now, now).run();
+    return { id: row.id, status: later ? 'scheduled' : 'sent', sendAt: row.send_at };
+  },
+
+  'POST /mail/cancel': async (env, req, b) => {
+    const u = await requireUser(env, req, 'owner');
+    const r = await env.DB.prepare("UPDATE mail_queue SET status = 'cancelled', att_data = NULL WHERE id = ? AND owner_id = ? AND status = 'scheduled'").bind(String(b.id || ''), u.id).run();
+    if (!r.meta.changes) throw new Fail(409, 'That email was already sent or cancelled.');
+    return { ok: true };
+  },
+
   /* anyone with a project's private status link: that one project, read-only, no sign-in */
   'POST /status': async (env, req, b, ip) => {
     await guard(env, 'status:' + ip, 30);
@@ -292,6 +454,8 @@ async function readInvite(env, code, ip) {
 }
 
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(runQueue(env)); },
+
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
     const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -307,7 +471,7 @@ export default {
       let body = {};
       if (req.method !== 'GET') {
         const raw = await req.text();
-        if (raw.length > MAX_DATA + 20000) throw new Fail(413, 'Request too large.');
+        if (raw.length > MAX_REQUEST) throw new Fail(413, 'Request too large. Make the PDF smaller.');
         try { body = raw ? JSON.parse(raw) : {}; } catch (e) { throw new Fail(400, 'Bad request.'); }
         if (!body || typeof body !== 'object') throw new Fail(400, 'Bad request.');
       }

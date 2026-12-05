@@ -5,3 +5,6 @@ CREATE TABLE IF NOT EXISTS workspaces (owner_id TEXT PRIMARY KEY, data TEXT NOT 
 CREATE TABLE IF NOT EXISTS history (owner_id TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL, saved INTEGER NOT NULL, PRIMARY KEY (owner_id, version));
 CREATE TABLE IF NOT EXISTS invites (code_hash TEXT PRIMARY KEY, owner_id TEXT NOT NULL, client_id TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mail_settings (owner_id TEXT PRIMARY KEY, address TEXT NOT NULL, from_name TEXT NOT NULL, secret TEXT NOT NULL, updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mail_queue (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, project_id TEXT, label TEXT, to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, att_name TEXT, att_data TEXT, send_at INTEGER NOT NULL, status TEXT NOT NULL, error TEXT, sent_at INTEGER, tries INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS mail_due ON mail_queue (status, send_at);

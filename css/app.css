@@ -594,3 +594,18 @@ body.gated { height: auto; min-height: 100%; }
   .sv-steps b { font-size: 13px; }
   .sv-steps span { margin-left: auto; }
 }
+
+/* send later, Gmail, reminders */
+.msg-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.msg-top .seg { margin-bottom: 0; }
+.msg-b .msg-top .seg { margin-bottom: 0; }
+.msg-at { padding: 7px 9px; border: 1px solid var(--line, #dedbd5); border-radius: 8px; font: inherit; font-size: 13.5px; background: #fff; }
+.msg-hint { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: #f3f6ef; color: #3f4a36; line-height: 1.45; }
+.msg-hint a { color: inherit; font-weight: 600; }
+ol.steps { padding-left: 20px; margin: 8px 0 12px; line-height: 1.6; }
+ol.steps a { font-weight: 600; }
+.warn-t { color: #b71c1c; }
+#remind-bar { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 55; display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid #e3e0da; box-shadow: 0 8px 28px rgba(0,0,0,.14); border-radius: 12px; padding: 10px 12px; width: min(560px, calc(100vw - 24px)); }
+#remind-bar .grow { flex: 1; min-width: 0; }
+#remind-bar .grow b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) { #remind-bar { flex-wrap: wrap; top: 8px; } #remind-bar .btn { flex: 1; } }

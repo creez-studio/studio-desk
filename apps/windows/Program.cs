@@ -1,9 +1,11 @@
 // Studio Desk for Windows: the Studio Desk website in its own window (Microsoft Edge WebView2, built into Windows 10 and 11).
-// Downloads go to the Downloads folder, Print uses the Windows print dialog, outside links open in your browser.
+// Downloads go to the Downloads folder, Print uses the Windows print dialog, outside links open in your browser,
+// and WhatsApp links open the WhatsApp app directly.
 using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -73,6 +75,27 @@ class MainForm : Form
 
     static void Open(string url)
     {
+        var direct = WhatsAppDirect(url);
+        if (direct != null) { try { Process.Start(new ProcessStartInfo(direct) { UseShellExecute = true }); return; } catch { } }
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+    }
+
+    /* wa.me links open the WhatsApp app itself (when it is installed) instead of a browser page */
+    static string WhatsAppDirect(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return null;
+        var host = u.Host.ToLowerInvariant();
+        if (host != "wa.me" && host != "api.whatsapp.com" && host != "web.whatsapp.com") return null;
+        using (var key = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey("whatsapp")) { if (key == null) return null; }
+        string phone = host == "wa.me" ? u.AbsolutePath.Trim('/') : "", text = "";
+        foreach (var part in u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split('=', 2);
+            var v = kv.Length > 1 ? Uri.UnescapeDataString(kv[1].Replace("+", " ")) : "";
+            if (kv[0] == "phone") phone = v;
+            if (kv[0] == "text") text = v;
+        }
+        phone = new string(phone.Where(char.IsDigit).ToArray());
+        return "whatsapp://send?" + (phone.Length > 0 ? "phone=" + phone + "&" : "") + "text=" + Uri.EscapeDataString(text);
     }
 }
