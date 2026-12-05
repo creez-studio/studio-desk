@@ -113,6 +113,7 @@ function vClients() {
   return `
   <div class="page-h"><div><p class="eyebrow">${S.clients.length} client${S.clients.length === 1 ? '' : 's'}</p><h1>Clients</h1></div>
     <div class="acts">${btn(ico('plus') + 'New client', 'new-client', '', 'pri')}</div></div>
+  ${secClientIntake()}
   <div class="fgrid">${S.clients.map(c => {
     const n = clientNumbers(c), pct = pctOf(n.received, n.total);
     return `<div class="folder ${n.due ? 'hot' : ''}" data-href="#/client/${c.id}">
@@ -631,7 +632,8 @@ function renderNewProjectModal() {
       <div class="sub-h">Payment split</div>
       <div class="chips">${cat.splitPresets.map((pr, i) => `<button class="chip ${d.preset === i ? 'on' : ''}" data-act="np-preset" data-i="${i}">${esc(pr.name)}</button>`).join('')}</div>
     </div>
-    ${['mac', 'fsa'].includes(Folders.kind()) ? `<label class="chk np-folder"><input type="checkbox"${d.folder === true || (d.folder !== false && Folders.auto()) ? ' checked' : ''} onchange="UI.draft.folder=this.checked"><span>Create the project folder (Website, Documents, Reviews, References, Logos &amp; Images)</span></label>` : ''}
+    ${['mac', 'fsa'].includes(Folders.kind()) ? `<label class="chk np-folder"><input type="checkbox"${d.folder === true || (d.folder !== false && Folders.auto()) ? ' checked' : ''} onchange="UI.draft.folder=this.checked"><span>Create the project folder (Website, Documents, Reviews, References, Logos &amp; Images)</span></label>
+      <p class="mut sm np-folder">Saved in <b>${esc(Folders.rootName() || 'a folder you choose')}</b> · <a href="#" data-act="folder-root">Change location</a></p>` : ''}
     <div class="modal-f"><div class="est">Estimate <b>${inr(est.total)}</b>${est.hasTbd ? '<span class="acc"> + extras</span>' : ''}</div>
       <div class="acts">${btn('Cancel', 'modal-close')}${btn('Create &amp; open quotation', 'np-create', '', 'pri')}</div></div>`, true);
 }
@@ -978,7 +980,7 @@ function onClick(e) {
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
     case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), backupName()); break;
-    default: if (folderAction(act, a, p) || shellAction(act, a) || worksAction(act, a) || trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
+    default: if (folderAction(act, a, p) || intakeAction(act, a) || shellAction(act, a) || worksAction(act, a) || trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
     case 'reset-all': if (!confirm('Erase all clients, projects and settings and start again? If you are signed in, your online copy is erased too. Export a backup first.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }

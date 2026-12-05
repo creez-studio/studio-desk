@@ -8,3 +8,4 @@ CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, sin
 CREATE TABLE IF NOT EXISTS mail_settings (owner_id TEXT PRIMARY KEY, address TEXT NOT NULL, from_name TEXT NOT NULL, secret TEXT NOT NULL, updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS mail_queue (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, project_id TEXT, label TEXT, to_addr TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, att_name TEXT, att_data TEXT, send_at INTEGER NOT NULL, status TEXT NOT NULL, error TEXT, sent_at INTEGER, tries INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS mail_due ON mail_queue (status, send_at);
+CREATE TABLE IF NOT EXISTS intake (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL);

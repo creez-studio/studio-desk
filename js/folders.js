@@ -118,6 +118,14 @@ const Folders = {
         await this.write(path, f, ask);
         sigs[path] = sig; n++;
       }
+      const c = clientOf(p);
+      if (c && window.XLSX) {
+        const path = `${this.of(p)}/Client data.xlsx`, rows = clientRows([c]), sig = String(hashStr(JSON.stringify(rows) + (c.notes || '')));
+        if (sigs[path] !== sig) {
+          const r = rows[0]; r.Notes = c.notes || '';
+          await this.write(path, sheetBlob([r], 'Client'), ask); sigs[path] = sig; n++;
+        }
+      }
       localStorage.setItem('ff.sigs', JSON.stringify(sigs));
       if (n && ask) toast(`${n} document${n > 1 ? 's' : ''} saved to the project folder`);
     };
@@ -153,10 +161,11 @@ function secFolder(p) {
   if (!k) return `<section class="card">${head}<p class="mut sm">Folders for the website, documents, reviews, references and images can be made from the Four Fold Mac app, or Chrome / Edge on a computer.</p></section>`;
   if (k === 'old-mac') return `<section class="card">${head}<p class="mut sm">Install the new Four Fold Mac app to make project folders here.</p></section>`;
   if (!rel) return `<section class="card">${head}<p class="sm">One folder with <b>Website</b> (Claude designs the site here), <b>Documents</b>, <b>Reviews</b>, <b>References</b> and <b>Logos &amp; Images</b>. Quotations and bills save there and update when you change them.</p>
-    <div class="acts">${btn(ico('folder') + 'Create project folder', 'folder-create', '', 'sm pri')}</div></section>`;
+    <div class="acts">${btn(ico('folder') + 'Create project folder', 'folder-create', '', 'sm pri')}${btn('Choose location', 'folder-root', '', 'sm')}</div>
+    <p class="mut sm">Location: ${esc(Folders.rootName() || 'not chosen yet')}</p></section>`;
   return `<section class="card">${head}<div class="ff-path">${ico('folder')}<span><b>${esc(rel)}</b><small>${esc(Folders.rootName())}</small></span></div>
     <div class="ff-dirs">${FF_DIRS.filter(d => !d.startsWith('Documents/') || d === 'Documents/Sent').map(d => `<em>${esc(d.replace('Documents/Sent', 'Documents · Sent'))}</em>`).join('')}</div>
-    <div class="acts">${k === 'mac' ? btn('Show in Finder', 'folder-open', '', 'sm') : ''}${btn('Save documents now', 'folder-sync', '', 'sm')}${btn('Forget', 'folder-forget', '', 'sm ghost')}</div>
+    <div class="acts">${k === 'mac' ? btn('Show in Finder', 'folder-open', '', 'sm') : ''}${btn('Save documents now', 'folder-sync', '', 'sm')}${btn('Change location', 'folder-root', '', 'sm ghost')}${btn('Forget', 'folder-forget', '', 'sm ghost')}</div>
     <p class="mut sm">Documents are saved again a few seconds after any change. Sent PDFs are kept in Documents/Sent.</p></section>`;
 }
 
@@ -177,7 +186,7 @@ function folderAction(act, a, p) {
     case 'folder-sync': if (p) { localStorage.removeItem('ff.sigs'); toast('Saving documents…'); Folders.syncDocs(p, true); } break;
     case 'folder-open': if (p) Folders.mac('open', { path: Folders.of(p) }).catch(e => toast(e.message, 'err')); break;
     case 'folder-forget': if (p && confirm('Stop saving to this folder? The folder and its files stay on your computer.')) { Folders.remember(p, ''); rerenderView(); } break;
-    case 'folder-root': Folders.pickRoot().then(r => { if (r) { toast('Project folders will be made there'); rerenderView(); } }); break;
+    case 'folder-root': Folders.pickRoot().then(r => { if (r) { toast('New project folders will be made there'); if (UI.draft && $('.np-folder')) renderNewProjectModal(); else rerenderView(); } }); break;
     case 'folder-auto': Folders.setAuto(a.checked); toast(a.checked ? 'New projects get a folder automatically' : 'Folders only when you ask'); break;
   }
   return true;

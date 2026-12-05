@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src https://studio-desk-api.creez-studio.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#060807">
+  <meta property="og:title" content="Tell us about your project">
+  <meta property="og:description" content="A short form for your details and what you need from the website.">
+  <meta property="og:image" content="https://creez-studio.github.io/studio-desk/icons/icon-512.png">
+  <link rel="icon" href="icons/fourfold.svg" type="image/svg+xml">
+  <title>Your project details</title>
+  <!-- Four Fold client form. With a private code (#…) the answers go straight to the studio; without one, the client downloads an Excel file to send. -->
+  <style>
+    :root { --g1: #4fe394; --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: var(--font); color: #eef3f0; -webkit-font-smoothing: antialiased;
+      background: radial-gradient(60% 40% at 50% 0%, rgba(46,190,110,.22), transparent 70%), linear-gradient(180deg, #0b0f0d, #050706) fixed; }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 28px 16px 60px; }
+    .head { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .head img, .head .mk { width: 46px; height: 46px; border-radius: 14px; object-fit: contain; background: #fff; flex: none; }
+    .head .mk { background: linear-gradient(145deg, #2a2f2c, #121513); border: 1px solid rgba(255,255,255,.14); display: grid; place-items: center; }
+    .head .mk svg { width: 20px; height: 25px; }
+    .head b { display: block; font-size: 16px; } .head small { color: rgba(238,243,240,.55); font-size: 12.5px; }
+    h1 { margin: 0 0 6px; font-size: clamp(26px, 6vw, 38px); letter-spacing: -.03em; line-height: 1.08; }
+    h1 em { font-style: normal; color: var(--g1); }
+    .lead { margin: 0 0 22px; color: rgba(238,243,240,.65); line-height: 1.5; }
+    .card { padding: 20px; border-radius: 22px; margin-bottom: 14px; border: 1px solid rgba(255,255,255,.09);
+      background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 40px rgba(0,0,0,.4); }
+    .card h2 { margin: 0 0 14px; font-size: 15px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: rgba(238,243,240,.7); margin-bottom: 10px; }
+    input, textarea, select { font: inherit; font-size: 15px; color: #fff; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); width: 100%; outline: none; transition: border-color .2s, background .2s; }
+    input:focus, textarea:focus, select:focus { border-color: rgba(79,227,148,.7); background: rgba(255,255,255,.08); }
+    select option { color: #111; }
+    textarea { min-height: 110px; resize: vertical; }
+    .req::after { content: ' *'; color: var(--g1); }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    button { appearance: none; font: inherit; font-size: 15px; font-weight: 650; padding: 13px 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #fff; cursor: pointer; }
+    button.pri { color: #062b16; background: linear-gradient(180deg, #6ff0a8, #22b863); border-color: transparent; box-shadow: 0 0 22px rgba(79,227,148,.35); flex: 1; }
+    button:disabled { opacity: .6; }
+    .msg { margin: 10px 0 0; font-size: 13.5px; color: #ff8a8a; min-height: 1em; }
+    .done { text-align: center; padding: 50px 20px; }
+    .done .tick { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; color: #062b16; background: linear-gradient(180deg, #6ff0a8, #22b863); box-shadow: 0 0 30px rgba(79,227,148,.5); }
+    .foot { text-align: center; margin-top: 26px; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: rgba(238,243,240,.4); }
+    .hp { position: absolute; left: -9999px; }
+    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <div class="head" id="head"><span class="mk"><svg viewBox="0 0 311 381"><path d="M155.5 0 0 277h155.5z" fill="#f1f1ee"/><path d="M155.5 0 311 277H155.5z" fill="#b8b6ad"/><path d="M0 277h155.5L78 381z" fill="#86867e"/><path d="M155.5 277H311l-78 104z" fill="#4fe394"/></svg></span><span><b id="studio">Your project</b><small id="sub">Project details</small></span></div>
+    <h1>Tell us about <em>your website</em></h1>
+    <p class="lead" id="lead">A few details so we can plan your project. It takes about two minutes.</p>
+    <form id="f" autocomplete="on" novalidate>
+      <section class="card"><h2>You</h2>
+        <div class="row"><label><span class="req">Your name</span><input name="name" autocomplete="name"></label><label>Company / brand<input name="company" autocomplete="organization"></label></div>
+        <div class="row"><label><span class="req">Email</span><input name="email" type="email" autocomplete="email"></label><label><span class="req">Phone</span><input name="phone" type="tel" autocomplete="tel"></label></div>
+        <div class="row"><label>WhatsApp (if different)<input name="whatsapp" type="tel"></label><label>Instagram<input name="instagram" placeholder="@yourbrand"></label></div>
+        <div class="row"><label>Current website<input name="website" placeholder="If you have one"></label><label>City / address<input name="address" autocomplete="address-level2"></label></div>
+      </section>
+      <section class="card"><h2>Your website</h2>
+        <div class="row"><label>Type of website<select name="type"><option value="">Choose…</option><option>Portfolio</option><option>Studio / firm</option><option>Business</option><option>Online store</option><option>Landing page</option><option>Web app / tool</option><option>Other</option></select></label>
+          <label>Pages you need<input name="pages" placeholder="e.g. Home, About, Work, Contact"></label></div>
+        <label>Features<input name="features" placeholder="e.g. gallery, contact form, booking, blog, editor panel"></label>
+        <div class="row"><label>Budget<input name="budget" placeholder="Approximate"></label><label>When do you need it?<input name="deadline" placeholder="e.g. end of January"></label></div>
+        <label>Websites you like<input name="references" placeholder="Links to sites you like"></label>
+        <label>What you need<textarea name="requirements" placeholder="Tell us about your work, who the site is for, and anything else that matters."></textarea></label>
+        <input class="hp" name="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      </section>
+      <div class="btns"><button class="pri" type="submit" id="send">Send details</button><button type="button" id="xl">Download as Excel</button></div>
+      <p class="msg" id="msg"></p>
+    </form>
+    <p class="foot">Made with Four Fold</p>
+  </div>
+  <script src="js/config.js"></script>
+  <script>
+  (function () {
+    const code = (location.hash.match(/^#([0-9a-f]{32})$/) || [])[1] || '';
+    const $ = id => document.getElementById(id), f = $('f'), msg = $('msg');
+    const FIELDS = ['name', 'company', 'email', 'phone', 'whatsapp', 'website', 'instagram', 'address', 'type', 'pages', 'features', 'budget', 'deadline', 'references', 'requirements'];
+    const LABELS = { name: 'Contact name', company: 'Company / brand', email: 'Email', phone: 'Phone', whatsapp: 'WhatsApp', website: 'Website', instagram: 'Instagram', address: 'Address', type: 'Website type', pages: 'Pages', features: 'Features', budget: 'Budget', deadline: 'Deadline', references: 'Reference sites', requirements: 'Requirements' };
+    const entry = () => { const e = {}; FIELDS.forEach(k => { e[k] = (f.elements[k].value || '').trim(); }); return e; };
+    const check = e => !e.name && !e.company ? 'Add your name or company.' : !e.email && !e.phone ? 'Add an email or phone number.' : e.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email) ? 'That email does not look right.' : '';
+    const KEY = 'ff.form.' + (code || 'offline');
+    try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); FIELDS.forEach(k => { if (saved[k]) f.elements[k].value = saved[k]; }); } catch (e) {}
+    f.addEventListener('input', () => localStorage.setItem(KEY, JSON.stringify(entry())));   // nothing is lost if the page closes
+
+    const loadXlsx = () => window.XLSX ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('Could not load Excel support')); document.head.appendChild(s); });
+    async function download() {
+      const e = entry(), bad = check(e); if (bad) { msg.textContent = bad; return; }
+      try {
+        await loadXlsx();
+        const row = {}; FIELDS.forEach(k => { row[LABELS[k]] = e[k]; });
+        const ws = XLSX.utils.json_to_sheet([row]); ws['!cols'] = FIELDS.map(() => ({ wch: 24 }));
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Client details');
+        XLSX.writeFile(wb, `Project details — ${(e.company || e.name).replace(/[\\/:*?"<>|]+/g, '-')}.xlsx`);
+        msg.style.color = '#8ff5bd'; msg.textContent = code ? 'Saved a copy to your device.' : 'Saved. Send this file back by email or WhatsApp.';
+      } catch (x) { msg.textContent = x.message; }
+    }
+    $('xl').onclick = download;
+
+    if (!code) { $('send').textContent = 'Download to send'; $('xl').hidden = true; $('lead').textContent = 'Fill this in, then download the file and send it back by email or WhatsApp.'; }
+    else fetch(window.SD_API + '/form/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
+      .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+        if (!ok) { msg.textContent = j.error || 'This link is not active.'; $('send').disabled = true; return; }
+        if (j.studio) { $('studio').textContent = j.studio; document.title = `Project details · ${j.studio}`; }
+        $('sub').textContent = 'Project details';
+        if (j.logo && /^(data:image\/|https:)/.test(j.logo)) { const img = new Image(); img.src = j.logo; img.alt = ''; $('head').firstElementChild.replaceWith(img); }
+      }).catch(() => {});
+
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault(); msg.style.color = ''; msg.textContent = '';
+      if (!code) return download();
+      if (f.elements.hp.value) return;                      // bots fill hidden fields
+      const e = entry(), bad = check(e); if (bad) { msg.textContent = bad; return; }
+      const b = $('send'); b.disabled = true; b.textContent = 'Sending…';
+      try {
+        const r = await fetch(window.SD_API + '/form/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, entry: e }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'Could not send. Try again, or download the file and send it.');
+        localStorage.removeItem(KEY);
+        $('app').innerHTML = `<div class="done"><div class="tick">✓</div><h1>Thank you!</h1><p class="lead">Your details reached ${$('studio') ? $('studio').textContent.replace(/[<>&]/g, '') : 'us'}. We'll be in touch soon.</p></div><p class="foot">Made with Four Fold</p>`;
+      } catch (x) { msg.textContent = x.message; b.disabled = false; b.textContent = 'Send details'; }
+    });
+  })();
+  </script>
+</body>
+</html>

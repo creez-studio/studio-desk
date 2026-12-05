@@ -243,6 +243,16 @@ async function runQueue(env) {
 
 const queueRow = x => ({ id: x.id, projectId: x.project_id, label: x.label, to: x.to_addr, subject: x.subject, sendAt: x.send_at, status: x.status, error: x.error, sentAt: x.sent_at, file: x.att_name || '' });
 
+/* ---------- client details form: a public link answers into a waiting list the owner's app picks up ---------- */
+const FORM_FIELDS = ['name', 'company', 'email', 'phone', 'whatsapp', 'website', 'instagram', 'address', 'type', 'pages', 'features', 'budget', 'deadline', 'references', 'requirements'];
+async function formOwner(env, code) {
+  if (!isHex(code, 32)) return null;
+  const o = await owner(env); if (!o) return null;
+  const ws = await workspace(env, o.id);
+  const pr = ws.data && ws.data.profile;
+  return pr && typeof pr.formKey === 'string' && pr.formKey === code ? { o, pr } : null;
+}
+
 /* ---------- routes ---------- */
 const routes = {
   'GET /health': async env => ({ ok: true, ready: !!(await owner(env)) }),
@@ -437,6 +447,43 @@ const routes = {
     const c = p && list(ws.data.clients).find(x => x.id === p.clientId);
     if (!p) { await miss(env, 'status:' + ip); throw new Fail(410, 'This status link was turned off or replaced. Ask for the new link.'); }
     return { data: { version: 1, profile: profileView(ws.data.profile || {}), catalog: pick(ws.data.catalog || {}, ['steps', 'paymentTerms']), clients: c ? [clientView(c)] : [], projects: [clientProject(p)], meta: { seed2: true, seed3: true } }, updated: ws.updated };
+  },
+
+  'POST /form/info': async (env, req, b, ip) => {
+    await guard(env, 'form:' + ip, 40);
+    const f = await formOwner(env, b.code);
+    if (!f) { await miss(env, 'form:' + ip); throw new Fail(410, 'This form link was turned off. Ask for the new link.'); }
+    const pr = profileView(f.pr);
+    return { studio: pr.studio || pr.name || '', name: pr.name || '', logo: pr.logo || '', accent: pr.accent || '' };
+  },
+
+  'POST /form/submit': async (env, req, b, ip) => {
+    await guard(env, 'formsend:' + ip, 6);
+    const f = await formOwner(env, b.code);
+    if (!f) throw new Fail(410, 'This form link was turned off. Ask for the new link.');
+    const src = b.entry && typeof b.entry === 'object' ? b.entry : {}, e = {};
+    for (const k of FORM_FIELDS) e[k] = String(src[k] == null ? '' : src[k]).trim().slice(0, k === 'requirements' ? 4000 : 300);
+    if (!e.name && !e.company) throw new Fail(400, 'Add your name or company name.');
+    if (!e.email && !e.phone && !e.whatsapp) throw new Fail(400, 'Add an email or phone number.');
+    if (e.email && !isEmail(e.email)) throw new Fail(400, 'That email does not look right.');
+    const waiting = await env.DB.prepare('SELECT COUNT(*) AS n FROM intake WHERE owner_id = ?').bind(f.o.id).first();
+    if (waiting && waiting.n >= 200) throw new Fail(429, 'Too many forms are waiting. Try again later.');
+    await miss(env, 'formsend:' + ip);
+    await env.DB.prepare('INSERT INTO intake (id, owner_id, data, created) VALUES (?, ?, ?, ?)').bind('f-' + random(8), f.o.id, JSON.stringify(e), Date.now()).run();
+    return { ok: true };
+  },
+
+  'GET /intake': async (env, req) => {
+    const u = await requireUser(env, req, 'owner');
+    const r = await env.DB.prepare('SELECT id, data, created FROM intake WHERE owner_id = ? ORDER BY created LIMIT 200').bind(u.id).all();
+    return { items: (r.results || []).map(x => ({ id: x.id, created: x.created, entry: JSON.parse(x.data) })) };
+  },
+
+  'POST /intake/done': async (env, req, b) => {
+    const u = await requireUser(env, req, 'owner');
+    const ids = (Array.isArray(b.ids) ? b.ids : []).filter(x => typeof x === 'string' && /^f-[0-9a-f]{16}$/.test(x)).slice(0, 200);
+    if (ids.length) await env.DB.prepare(`DELETE FROM intake WHERE owner_id = ? AND id IN (${ids.map(() => '?').join(',')})`).bind(u.id, ...ids).run();
+    return { ok: true, removed: ids.length };
   },
 
   'GET /portal': async (env, req) => {
