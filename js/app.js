@@ -1005,3 +1005,20 @@ function boot() {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => schedulePreview());
 }
 boot();
+
+/* apps and long-open tabs: when a newer version is published, fetch it fresh and reload once */
+(function autoUpdate() {
+  if (location.protocol === 'file:') return;
+  const mine = ((document.querySelector('script[src*="app.js?v="]') || {}).src || '').match(/v=(\d+)/);
+  if (!mine) return;
+  const page = location.href.split('#')[0];
+  const check = () => fetch(page, { cache: 'no-store' }).then(r => r.text()).then(async t => {
+    const v = (t.match(/app\.js\?v=(\d+)/) || [])[1];
+    if (!v || +v <= +mine[1] || sessionStorage.ffUpd === v) return;
+    sessionStorage.ffUpd = v;
+    await fetch(page, { cache: 'reload' }).catch(() => {});
+    location.reload();
+  }).catch(() => {});
+  setTimeout(check, 4000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+})();

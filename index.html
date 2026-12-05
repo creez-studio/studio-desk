@@ -11,6 +11,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/fourfold.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta property="og:site_name" content="Four Fold">
+  <meta property="og:title" content="Four Fold">
+  <meta property="og:description" content="Project progress, files and payments in one live page.">
+  <meta property="og:image" content="https://creez-studio.github.io/studio-desk/icons/icon-512.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
   <title>Four Fold</title>
   <style>
     /* launch animation: one folded triangle opens into the Four Fold mark */
@@ -37,9 +43,9 @@
     @keyframes ff-word { from { opacity: 0; transform: translateY(6px); } }
     @media (prefers-reduced-motion: reduce) { .ff-stage, .ff-r, .ff-bl, .ff-br, .ff-line, .ff-word { animation-duration: .01s !important; animation-delay: 0s !important; } }
   </style>
-  <link rel="stylesheet" href="css/app.css?v=12">
-  <link rel="stylesheet" href="css/doc.css?v=12">
-  <link rel="stylesheet" href="css/folio.css?v=12">
+  <link rel="stylesheet" href="css/app.css?v=13">
+  <link rel="stylesheet" href="css/doc.css?v=13">
+  <link rel="stylesheet" href="css/folio.css?v=13">
 </head>
 <body>
   <div id="splash" aria-hidden="true">
@@ -83,23 +89,23 @@
   <div id="pdf-root"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="js/native.js?v=12"></script>
-  <script src="js/config.js?v=12"></script>
-  <script src="js/defaults.js?v=12"></script>
+  <script src="js/native.js?v=13"></script>
+  <script src="js/config.js?v=13"></script>
+  <script src="js/defaults.js?v=13"></script>
   <!-- personal data: only loaded when opened from this computer -->
   <script>if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="private/my-data.js"><\/script>');</script>
-  <script src="js/core.js?v=12"></script>
-  <script src="js/folio.js?v=12"></script>
-  <script src="js/shell.js?v=12"></script>
-  <script src="js/docs.js?v=12"></script>
-  <script src="js/hosting.js?v=12"></script>
-  <script src="js/tracker.js?v=12"></script>
-  <script src="js/messages.js?v=12"></script>
-  <script src="js/backup.js?v=12"></script>
-  <script src="js/status.js?v=12"></script>
-  <script src="js/cloud.js?v=12"></script>
-  <script src="js/schedule.js?v=12"></script>
-  <script src="js/works.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/core.js?v=13"></script>
+  <script src="js/folio.js?v=13"></script>
+  <script src="js/shell.js?v=13"></script>
+  <script src="js/docs.js?v=13"></script>
+  <script src="js/hosting.js?v=13"></script>
+  <script src="js/tracker.js?v=13"></script>
+  <script src="js/messages.js?v=13"></script>
+  <script src="js/backup.js?v=13"></script>
+  <script src="js/status.js?v=13"></script>
+  <script src="js/cloud.js?v=13"></script>
+  <script src="js/schedule.js?v=13"></script>
+  <script src="js/works.js?v=13"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

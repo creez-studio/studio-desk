@@ -216,3 +216,7 @@ body.fo-page #doc-view { background: #0b0e0c; }
 }
 .fo-pills svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 @container folio (max-width: 620px) { .fo-chip { display: none; } }
+/* clean row: only the open folder shows its label; the chip sits in the empty top-left corner */
+.fo-card .fo-lab, .fo-card .fo-ico, .fo-card .fo-shot.paper em { transition: opacity .35s; }
+.fo-card:not(.on) .fo-lab, .fo-card:not(.on) .fo-ico, .fo-card:not(.on) .fo-shot.paper em { opacity: 0; }
+.fo-chip { left: 18px !important; top: 16px !important; }
