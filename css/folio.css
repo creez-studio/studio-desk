@@ -220,3 +220,21 @@ body.fo-page #doc-view { background: #0b0e0c; }
 .fo-card .fo-lab, .fo-card .fo-ico, .fo-card .fo-shot.paper em { transition: opacity .35s; }
 .fo-card:not(.on) .fo-lab, .fo-card:not(.on) .fo-ico, .fo-card:not(.on) .fo-shot.paper em { opacity: 0; }
 .fo-chip { left: 18px !important; top: 16px !important; }
+
+/* no dial: drag follows the finger, release glides */
+.fo-arc { display: none; }
+.fo-stage.drag { cursor: grabbing; }
+.fo-stage.drag .fo-card { transition: none; }
+.fo-card { transition: transform .6s cubic-bezier(.22,.9,.24,1), opacity .4s ease; will-change: transform; }
+/* client page: one compact folder row per project */
+.cp-folio { border-radius: 20px; min-width: 0; }
+.cp-folio .fo-stage { height: 250px; }
+.cp-folio .fo-card { top: 40px; }
+.cp-folio .fo-chip { display: none; }
+.fo-stage { height: 296px; }
+.fo-card { top: 56px; }
+@container folio (max-width: 620px) { .fo-stage { height: 236px; } .fo-card { top: 44px; } }
+.sh-folio .fo-stage { height: 330px; }
+.cp-folio .fo-stage { height: 250px; } .cp-folio .fo-card { top: 30px; }
+.cp-folio { flex: 1 1 420px; max-width: 640px; }
+@media (max-width: 820px) { .cp-row { flex-direction: column; align-items: stretch; } .cp-folio { flex: none; max-width: none; width: 100%; } }

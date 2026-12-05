@@ -70,6 +70,7 @@ function render() {
   if (UI.view === 'project' || UI.view === 'services') renderPreview();
   if (UI.view === 'project' && UI.etab === 'files') mountProjectFolio(cur());
   if (UI.view === 'works') updateShowLink();
+  if (UI.view === 'client') mountClientFolios();
   // on narrow screens, slide the current status step and the open tab into view
   [['.flow-steps', '.fs.cur'], ['.ptabs', 'button.on']].forEach(([box, cur]) => {
     const b = $(box), c = b && b.querySelector(cur);
@@ -153,12 +154,12 @@ function vClient() {
     <div class="kpi"><div class="kpi-h"><span>Collected</span>${ico('money')}</div><b class="kpi-v">${inr(n.received)}</b><div class="kpi-bar">${tickBar(pctOf(n.received, n.total))}<em>${pctOf(n.received, n.total)}%</em></div></div>
     <div class="kpi dark"><div class="kpi-h"><span>Still to come</span>${ico('clock')}</div><b class="kpi-v">${inr(n.pending)}</b><p class="kpi-f">${n.due ? '<span class="tagc">Payment overdue</span>' : 'Nothing overdue'}</p></div>
   </div>
-  <section class="card"><div class="card-h"><h3>Projects &amp; documents</h3><span class="mut sm">Hover a stack to spread the files · click one to open it</span></div>
+  <section class="card"><div class="card-h"><h3>Projects &amp; documents</h3><span class="mut sm">Swipe the folders · click the open one to view it</span></div>
     ${all.length ? all.map(p => { const w = workPct(p), m = money(p); return `<div class="cp-row">
       <a class="cp-info" href="#/project/${p.id}"><b>${esc(p.title || p.no)}</b><span class="sm mut">${esc(p.no)} · ${statusPill(p.status)}</span>
         <span class="prow-m"><span class="mut">Work</span>${segBar(w, 22, 'xs')}<b>${w}%</b></span>
         <span class="prow-m"><span class="mut">Paid</span><span class="bar"><i style="width:${pctOf(m.received, m.total)}%"></i></span><b>${pctOf(m.received, m.total)}%</b></span></a>
-      <div class="fan-wrap">${docFan(p)}</div></div>`; }).join('')
+      <div class="fo-dark cp-folio" data-cpf="${p.id}"></div></div>`; }).join('')
     : emptyState('No projects yet', 'Start the first one for this client.', btn('+ New project', 'new-project', `data-client="${c.id}"`, 'pri'))}
   </section>
   <div class="cols">

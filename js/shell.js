@@ -325,6 +325,22 @@ function mountProjectFolio(p) {
   });
 }
 
+/* the client page: each project's files as a compact folder row */
+function mountClientFolios() {
+  if (!window.Folio) return;
+  $$('[data-cpf]').forEach(el => {
+    const p = projectById(el.dataset.cpf); if (!p) return;
+    Folio.mount(el, [...folioLinkItems(p), ...projectDocs(p).map(d => folioDocItem(p, d))], {
+      key: 'cp-' + p.id, label: p.title,
+      onOpen: it => {
+        if (it.url) return window.open(it.url, '_blank', 'noopener');
+        if (it.tab.startsWith('bill:')) { UI.tab = 'bill'; UI.billStage = it.tab.slice(5); } else { UI.tab = it.tab; UI.billStage = null; }
+        UI.etab = 'files'; location.hash = '#/project/' + p.id;
+      }
+    });
+  });
+}
+
 function initShell() {
   renderRail();
   if (localStorage.getItem(PANEL_KEY) === 'off') document.body.classList.add('pn-off');

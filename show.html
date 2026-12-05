@@ -14,7 +14,7 @@
   <meta name="twitter:card" content="summary">
   <title>Selected work</title>
   <!-- Four Fold showcase: the works picked in "Share your skills" travel inside the link (#…), so nothing is stored on a server. -->
-  <link rel="stylesheet" href="css/folio.css?v=13">
+  <link rel="stylesheet" href="css/folio.css?v=14">
   <style>
     :root { --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; --g1: #4fe394; --g2: #17a956; color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -88,7 +88,7 @@
     .sh-types span { opacity: .6; margin-left: 4px; }
 
     .sh-folio { padding: 8px 4px 4px; background: radial-gradient(120% 90% at 50% 0%, rgba(38,44,41,.85), rgba(14,16,15,.85) 50%, rgba(8,9,9,.9)); border: 1px solid rgba(255,255,255,.07); }
-    .sh-folio .fo-stage { height: 380px; }
+    .sh-folio .fo-stage { height: 320px; }
     .sh-folio .fo-track { transition: transform .6s cubic-bezier(.2,.8,.16,1); }
     .sh-folio .fo-detail { transform-origin: 50% 0; }
     .sh-folio .fo-detail.in { animation: page .8s cubic-bezier(.2,.8,.16,1) both; }
@@ -114,7 +114,7 @@
       .sh-count { display: none; }
       .sh-hero { padding: 44px 6px 18px; }
       .sh-sub { font-size: 14.5px; }
-      .sh-folio .fo-stage { height: 290px; }
+      .sh-folio .fo-stage { height: 250px; }
     }
     @media (prefers-reduced-motion: reduce) { .ff-stage, .ff-r, .ff-bl, .ff-br, .ff-line, .ff-word, .ff-by, .rise, .sh-bg *, .fo-detail.in { animation-duration: .01s !important; animation-delay: 0s !important; } }
   </style>
@@ -134,7 +134,7 @@
   <div class="sh-bg" aria-hidden="true"><i class="orb a"></i><i class="orb b"></i><div class="floor"></div></div>
   <main class="sh" id="sh"></main>
 
-  <script src="js/folio.js?v=13"></script>
+  <script src="js/folio.js?v=14"></script>
   <script>
   (function () {
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
