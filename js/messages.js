@@ -254,6 +254,7 @@ function logSent(p, d, via, at) {
   p.updates.push({ id: uid('up'), date: todayISO(), kind: 'Message', title: `${tpl.name} sent on ${wa ? 'WhatsApp' : 'email'}`, note: [spec ? 'PDF: ' + safeName(spec.filename) : '', tpl.wait && d.due ? `${tpl.wait === 'payment' ? 'pay' : 'reply'} by ${fmtDate(d.due, 'short')}` : ''].filter(Boolean).join(' · ') });
   p.updated = todayISO();
   Store.save(true);
+  Folders.saveSent(p, spec, d.file && d.fileKey === pdfKey(d) ? d.file : null);
 }
 
 function logDateChange(p, x) {

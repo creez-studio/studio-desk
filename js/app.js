@@ -189,7 +189,7 @@ function vProject() {
   const body = {
     overview: () => `<div class="cols"><div>${secOverview(p, m)}${secLinks(p)}
         <section class="card"><div class="card-h"><h3>Private notes</h3><span class="mut sm">Never printed</span></div>${ta('p', 'privateNotes', p.privateNotes, { rows: 4, ph: 'What was agreed on calls, things to remember…' })}</section></div>
-      <div>${secMoneyMini(p, m)}${secClientCard(p, c)}${secStatusLink(p)}
+      <div>${secMoneyMini(p, m)}${secClientCard(p, c)}${secStatusLink(p)}${secFolder(p)}
         <section class="card danger"><div class="card-h"><h3>Project</h3></div><div class="acts">${btn('Duplicate', 'dup-project', '', 'sm')}${btn('Delete project', 'del-project', '', 'sm warn')}</div></section></div></div>`,
     quote: () => `${secClient(p, c)}${secScope(p)}${secPricing(p)}${secStages(p)}${fold('deliverables', secDeliverables(p), `${p.deliverables.length} items`)}${fold('hosting', secHosting(p), p.hosting.include ? 'On the quotation' : 'Not included')}${fold('doctext', secDocText(p), 'Notes, terms, invoice number')}`,
     pay: () => `${secPayments(p, m)}${secChanges(p)}`,
@@ -532,6 +532,7 @@ function vProfile() {
   const pr = S.profile;
   return `
   <div class="page-h"><div><p class="eyebrow">Printed on every document</p><h1>Profile &amp; settings</h1></div></div>
+  ${secFolderSettings()}
   <div class="grid2">
     <section class="card"><div class="card-h"><h3>You</h3></div>
       <div class="logo-up">${pr.logo ? `<img src="${pr.logo}" alt="">` : '<div class="av big">' + esc(initials(pr.studio || pr.name)) + '</div>'}
@@ -630,6 +631,7 @@ function renderNewProjectModal() {
       <div class="sub-h">Payment split</div>
       <div class="chips">${cat.splitPresets.map((pr, i) => `<button class="chip ${d.preset === i ? 'on' : ''}" data-act="np-preset" data-i="${i}">${esc(pr.name)}</button>`).join('')}</div>
     </div>
+    ${['mac', 'fsa'].includes(Folders.kind()) ? `<label class="chk np-folder"><input type="checkbox"${d.folder === true || (d.folder !== false && Folders.auto()) ? ' checked' : ''} onchange="UI.draft.folder=this.checked"><span>Create the project folder (Website, Documents, Reviews, References, Logos &amp; Images)</span></label>` : ''}
     <div class="modal-f"><div class="est">Estimate <b>${inr(est.total)}</b>${est.hasTbd ? '<span class="acc"> + extras</span>' : ''}</div>
       <div class="acts">${btn('Cancel', 'modal-close')}${btn('Create &amp; open quotation', 'np-create', '', 'pri')}</div></div>`, true);
 }
@@ -907,6 +909,7 @@ function onClick(e) {
       if (!d.packages.length && !d.addons.length) return toast('Pick a package or some work', 'err');
       const np = newProject({ clientId, title: d.title.trim(), packages: d.packages, addons: d.addons, presetIndex: d.preset });
       closeModal();
+      if (['mac', 'fsa'].includes(Folders.kind()) && (d.folder === true || (d.folder !== false && Folders.auto()))) Folders.create(np, true);
       UI.pending = { tab: 'quote', etab: 'quote' };
       location.hash = `#/project/${np.id}`;
       toast('Quotation ready — check it and Save PDF');
@@ -975,7 +978,7 @@ function onClick(e) {
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
     case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), backupName()); break;
-    default: if (shellAction(act, a) || worksAction(act, a) || trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
+    default: if (folderAction(act, a, p) || shellAction(act, a) || worksAction(act, a) || trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
     case 'reset-all': if (!confirm('Erase all clients, projects and settings and start again? If you are signed in, your online copy is erased too. Export a backup first.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }

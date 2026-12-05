@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
   func applicationDidFinishLaunching(_ note: Notification) {
     buildMenu()
     let cfg = WKWebViewConfiguration()
-    cfg.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 StudioDesk/2"   // tells the site this app can share and remind
+    cfg.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 StudioDesk/3"   // tells the site this app can share, remind and make project folders
     cfg.websiteDataStore = .default()
     cfg.userContentController.add(self, name: "sd")
     cfg.preferences.javaScriptCanOpenWindowsAutomatically = true
@@ -212,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     case "print": printPage()
     case "open": if let s = b["url"] as? String, let u = URL(string: s) { openURL(u) }
     case "share": share(b)
+    case "fs": fileOp(b)
     case "reminders": setReminders(b["items"] as? [[String: Any]] ?? [])
     case "due":
       #if TESTING
@@ -221,6 +222,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       if !notifyAllowed && !window.isVisible { window.orderFrontRegardless() }   // no notifications allowed: show the reminder bar
     default: break
     }
+  }
+
+  // MARK: project folders (js/folders.js) — everything stays inside the chosen projects folder
+  var projectsRoot: URL {
+    if let s = UserDefaults.standard.string(forKey: "ProjectsRoot") { return URL(fileURLWithPath: s, isDirectory: true) }
+    return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Four Fold Projects", isDirectory: true)
+  }
+  func safeRel(_ s: String) -> String? {
+    let parts = s.split(separator: "/").map(String.init)
+    if parts.isEmpty || parts.contains(where: { $0 == ".." || $0 == "." || $0.hasPrefix("~") }) { return nil }
+    return parts.joined(separator: "/")
+  }
+  func fsError(_ s: String) -> NSError { NSError(domain: "FourFold", code: 1, userInfo: [NSLocalizedDescriptionKey: s]) }
+  func fsReply(_ id: Int, _ ok: Bool, _ r: String?) {
+    let json = (try? JSONSerialization.data(withJSONObject: [r.map { $0 as Any } ?? NSNull()])).flatMap { String(data: $0, encoding: .utf8) } ?? "[null]"
+    web.evaluateJavaScript("window.sdFsDone && window.sdFsDone(\(id), \(ok), \(json)[0])")
+  }
+  func fileOp(_ b: [String: Any]) {
+    let id = b["id"] as? Int ?? 0, fm = FileManager.default
+    do {
+      switch b["op"] as? String ?? "" {
+      case "pick":
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
+        panel.prompt = "Use this folder"; panel.message = "Where should Four Fold make project folders?"
+        panel.directoryURL = projectsRoot.deletingLastPathComponent()
+        panel.beginSheetModal(for: window) { r in
+          if r == .OK, let u = panel.url { UserDefaults.standard.set(u.path, forKey: "ProjectsRoot"); self.fsReply(id, true, u.path) } else { self.fsReply(id, true, nil) }
+        }
+      case "mkdirs":
+        guard let rel = safeRel(b["rel"] as? String ?? "") else { throw fsError("Bad folder name") }
+        let base = projectsRoot.appendingPathComponent(rel, isDirectory: true)
+        try fm.createDirectory(at: base, withIntermediateDirectories: true)
+        for d in b["dirs"] as? [String] ?? [] { if let r = safeRel(d) { try fm.createDirectory(at: base.appendingPathComponent(r, isDirectory: true), withIntermediateDirectories: true) } }
+        for f in b["files"] as? [[String: Any]] ?? [] {
+          guard let r = safeRel(f["path"] as? String ?? "") else { continue }
+          let u = base.appendingPathComponent(r)
+          if !fm.fileExists(atPath: u.path) { try (f["text"] as? String ?? "").write(to: u, atomically: true, encoding: .utf8) }
+        }
+        fsReply(id, true, base.path)
+      case "write":
+        guard let rel = safeRel(b["path"] as? String ?? ""), let data = Data(base64Encoded: b["data"] as? String ?? "") else { throw fsError("Bad file") }
+        let u = projectsRoot.appendingPathComponent(rel)
+        try fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: u, options: .atomic)
+        fsReply(id, true, u.path)
+      case "open":
+        guard let rel = safeRel(b["path"] as? String ?? "") else { throw fsError("Bad folder") }
+        NSWorkspace.shared.open(projectsRoot.appendingPathComponent(rel, isDirectory: true))
+        fsReply(id, true, nil)
+      default: fsReply(id, false, "Unknown request")
+      }
+    } catch { fsReply(id, false, error.localizedDescription) }
   }
 
   func openURL(_ u: URL) { if isApp(u) { web.load(URLRequest(url: u)) } else { openOutside(u) } }
