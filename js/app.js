@@ -68,6 +68,13 @@ function render() {
   $('#main').dataset.view = UI.view;
   renderPanel();
   if (UI.view === 'project' || UI.view === 'services') renderPreview();
+  // on narrow screens, slide the current status step and the open tab into view
+  [['.flow-steps', '.fs.cur'], ['.ptabs', 'button.on']].forEach(([box, cur]) => {
+    const b = $(box), c = b && b.querySelector(cur);
+    if (!c || b.scrollWidth <= b.clientWidth) return;
+    const br = b.getBoundingClientRect(), cr = c.getBoundingClientRect();
+    b.scrollLeft += (cr.left - br.left) - (br.width - cr.width) / 2;
+  });
 }
 
 function rerenderView() {

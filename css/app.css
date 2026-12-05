@@ -556,6 +556,7 @@ details.feat summary { font-size: 12.5px; color: var(--ink2); cursor: pointer; p
 .pc-top b { font-size: 15px; }
 .pc-top > div span { font-size: 12.5px; color: var(--mut); }
 .pc-prog { display: flex; flex-direction: column; gap: 6px; }
+.pc-prog > .segbar, .pc-prog > .tickbar { flex: none; }
 .pc-prog .lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
 .pc-prog .lbl b { color: var(--ink); font-weight: 650; }
 .pc-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; font-size: 12.5px; }
@@ -864,16 +865,92 @@ ol.steps a { font-weight: 600; }
   .hide-sm { display: none; }
   .card { padding: 16px; }
   .kpis { grid-template-columns: 1fr 1fr; }
-  .lr { grid-template-columns: 1fr 30px 30px; }
-  .lr select { grid-column: 1 / -1; }
-  .lr input:nth-of-type(2) { grid-column: 1; }
   .tl-e-top { flex-wrap: wrap; }
-  .pgrid { grid-template-columns: 1fr; }
+  .pgrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .fgrid { grid-template-columns: 1fr 1fr; gap: 26px 12px; }
   .folder { padding: 14px; }
   .fo-stats { grid-template-columns: 1fr; }
   .fan .fan-i { left: calc(var(--i) * 70px); transform: none; }
-  input, select, textarea { font-size: 16px !important; }
+  /* compact phone type: inputs stay small (the page blocks iOS focus-zoom in its viewport tag instead) */
+  body { font-size: 13.5px; }
+  input, select, textarea { font-size: 14px; padding: 7px 10px; border-radius: 9px; }
+  input[type=date] { min-height: 34px; }
+  h3 { font-size: 14px; }
+  .sm { font-size: 12px; }
+  .btn { font-size: 12.5px; padding: 7px 12px; }
+  .btn.sm { font-size: 12px; padding: 5px 9px; }
+  .chip { font-size: 12px; padding: 5px 11px; }
+  .page-h { margin-bottom: 16px; gap: 10px; }
+  .page-h h1 { font-size: 20px; }
+  .page-h p { font-size: 12.5px; }
+  .kpi-h { font-size: 12px; }
+  .kpi-v { font-size: 18px; }
+  .kpi-v small { font-size: 12px; }
+  .kpis { gap: 8px; margin-top: 12px; }
+  .kpis > div { padding: 8px 10px; border-radius: 10px; }
+  .kpis span { font-size: 11px; }
+  .kpis b { font-size: 15px; }
+  .kpis b.sm { font-size: 12.5px; }
+  .card { padding: 14px; border-radius: 16px; margin-bottom: 12px; }
+  .card-h { margin-bottom: 10px; gap: 8px; }
+  .card-h > .mut.sm { font-size: 11.5px; }
+  .card-h.pad, .pad { padding: 14px 14px 0; }
+  .donut { width: 128px; height: 128px; }
+  .mini-money { gap: 14px; }
+  .mini-money .donut { width: 92px; height: 92px; }
+  .mini-money .donut-c b { font-size: 13.5px; }
+  .mini-money .donut-c span { font-size: 10.5px; }
+  .mm-rows > div, .mm-next, .cl-mini { font-size: 12.5px; }
+  .mm-next { padding: 10px 12px; margin-top: 10px; }
+  .fld > span { font-size: 11.5px; }
+  .frow { gap: 10px; margin-top: 10px; }
+  .work-line { margin-top: 14px; font-size: 12px; }
+  .work-line .segbar { height: 12px; gap: 1.5px; }
+  /* project header: one compact block */
+  .pj-head { padding: 10px 14px 0; }
+  .crumbs { font-size: 11.5px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  .crumbs > * { flex: none; }
+  .crumbs > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pj-row { gap: 8px; margin: 6px 0 10px; }
+  .pj-row > .av { display: none; }
+  .pj-tt { flex-basis: 100%; }
+  .pj-title { font-size: 17px !important; padding: 3px 6px !important; margin-left: -6px; width: calc(100% + 6px) !important; text-overflow: ellipsis; }
+  .pj-sub { font-size: 12px; gap: 8px; }
+  .pj-sub .pill-sel, .pill-sel { font-size: 12px; padding: 4px 26px 4px 11px; }
+  .pj-prog { gap: 5px; }
+  .pj-prog > div { font-size: 11.5px; }
+  .pj-prog .segbar { height: 10px; gap: 1.5px; }
+  .pj-row > .acts .btn { padding: 7px 10px; }
+  .ptabs { margin: 0 -14px; padding: 0 10px; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .ptabs button { font-size: 13px; padding: 8px 9px 10px; }
+  .ptabs::-webkit-scrollbar, .flow-steps::-webkit-scrollbar { display: none; }
+  /* status steps scroll sideways instead of running off the card */
+  .flow-steps { margin: 0 -14px; padding: 4px 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .fs { min-width: 66px; scroll-snap-align: center; }
+  .fs span { font-size: 10.5px; }
+  /* link rows: type, note and buttons on one line, address underneath */
+  .lr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px 30px; grid-template-areas: "k n o d" "u u u u"; gap: 5px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .lr:last-child { border-bottom: 0; padding-bottom: 0; }
+  .lr > :nth-child(1) { grid-area: k; grid-column: auto; }
+  .lr > :nth-child(2) { grid-area: u; }
+  .lr > :nth-child(3) { grid-area: n; grid-column: auto; }
+  .lr > :nth-child(4) { grid-area: o; }
+  .lr > :nth-child(5) { grid-area: d; }
+  .lr input, .lr select { font-size: 13px; padding: 6px 8px; }
+  /* payments and changes: each row becomes a small stacked card instead of a wide table */
+  .hrows:has(.hr.y), .hrows:has(.hr.c) { overflow: visible; gap: 8px; }
+  .hr.hd.y, .hr.hd.c { display: none; }
+  .hr.y, .hr.c { min-width: 0; gap: 6px; padding: 8px; background: var(--soft); border: 1px solid var(--line); border-radius: 11px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .hr.y { grid-template-areas: "a b x" "c d d" "e e e"; }
+  .hr.y > :nth-child(1) { grid-area: a; } .hr.y > :nth-child(2) { grid-area: b; } .hr.y > :nth-child(3) { grid-area: c; }
+  .hr.y > :nth-child(4) { grid-area: d; } .hr.y > :nth-child(5) { grid-area: e; } .hr.y > :nth-child(6) { grid-area: x; }
+  .hr.c { grid-template-areas: "a b x" "c c c" "d e f"; }
+  .hr.c > :nth-child(1) { grid-area: a; } .hr.c > :nth-child(2) { grid-area: b; } .hr.c > :nth-child(3) { grid-area: c; }
+  .hr.c > :nth-child(4) { grid-area: d; } .hr.c > :nth-child(5) { grid-area: e; } .hr.c > :nth-child(6) { grid-area: f; } .hr.c > :nth-child(7) { grid-area: x; }
+  /* projects list cards */
+  .pc-top b { font-size: 14px; }
+  .pc-top > div span { font-size: 12px; }
+  .mbar-brand b { font-size: 15px; }
   .frow { flex-wrap: wrap; }
   .frow > .fld { min-width: 140px; }
   .modal-bg { padding: 8px; }
