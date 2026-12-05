@@ -130,7 +130,7 @@ function svDelays(p) {
 }
 
 /* everything visual about one project; used by the status link and inside a client's login */
-function statusVisual(p) {
+function statusVisual(p, afterHero = '') {
   const m = money(p), [hc, ht] = svHealth(p, m), w = workPct(p);
   const pc = m.unpriced ? null : m.total ? Math.min(100, Math.round(m.received / m.total * 100)) : 0;
   const done = p.deliverables.filter(d => d.name && d.done).length, all = p.deliverables.filter(d => d.name).length;
@@ -141,6 +141,7 @@ function statusVisual(p) {
         ${pc == null ? '<div class="sv-ring off"><div class="sv-nofee">₹</div><div><b>Payments</b><span>Fee not fixed yet</span></div></div>' : svRing(pc, 'Paid', `${inr(m.received)} of ${inr(m.total)}`, 'pay')}</div>
       ${svJourney(p)}
     </section>
+    ${afterHero}
     ${sched ? `<section class="card"><div class="card-h"><h3>Schedule</h3></div>${sched}</section>` : ''}
     ${tl ? `<section class="card"><div class="card-h"><h3>Timeline</h3><span class="mut sm">Done · today · coming up</span></div>${tl}</section>` : ''}
     <section class="card"><div class="card-h"><h3>Payments</h3>${pc != null ? `<span class="mut sm">${pc}% paid</span>` : ''}</div>${svPayments(p, m)}</section>
@@ -149,7 +150,7 @@ function statusVisual(p) {
 }
 
 /* ---------- the page behind a status link ---------- */
-let svTimer = 0;
+let svTimer = 0, svSig = '';
 async function bootStatus() {
   document.body.classList.add('gated');
   const root = $('#auth-root') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'auth-root' }));
@@ -164,6 +165,9 @@ async function bootStatus() {
   const load = async quiet => {
     try {
       const r = await api('/status', { code });
+      const sig = JSON.stringify(r.data);
+      if (sig === svSig && $('.portal')) return;
+      svSig = sig;
       Store.data = migrate(r.data); S = Store.data;
       document.documentElement.style.setProperty('--acc', S.profile.accent || '#e53935');
       if (!$('#doc-view')) renderStatusPage(r.updated);
@@ -182,14 +186,52 @@ function renderStatusPage(updated) {
   if (!p) return;
   document.title = `${p.title} · status`;
   const wa = waNumber(pr.phone);
-  $('#auth-root').innerHTML = `<div class="portal">
-    <header class="po-h"><div class="sv-brand">${pr.logo ? `<img src="${esc(pr.logo)}" alt="">` : `<span class="brand-mark">${esc(initials(pr.studio || pr.name))}</span>`}<div><b>${esc(pr.studio || pr.name)}</b><div class="mut sm">Project status for ${esc(c.company || c.name || '')}</div></div></div>
+  document.body.classList.add('fo-page');
+  $('#auth-root').innerHTML = `<div class="portal dk">
+    <header class="po-h po-bar"><div class="sv-brand">${pr.logo ? `<img src="${esc(pr.logo)}" alt="">` : `<span class="brand-mark">${esc(initials(pr.studio || pr.name))}</span>`}<div><b>${esc(pr.studio || pr.name)}</b><div class="mut sm">Project status${c.company || c.name ? ' · ' + esc(c.company || c.name) : ''}</div></div></div>
+      <span class="po-date">${esc(fmtDate(todayISO()))}</span>
       <span class="sv-live sm"><i></i>Live</span></header>
     ${portalProject(p)}
     <section class="card"><div class="card-h"><h3>Questions?</h3></div><p class="sm">${esc(pr.name)}</p>
       <div class="acts">${wa ? `<a class="btn sm pri" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${pr.email ? `<a class="btn sm" href="mailto:${esc(pr.email)}">Email</a>` : ''}</div>
       ${updated ? `<p class="mut sm">Last updated ${esc(bkWhen(updated))}. This page refreshes on its own.</p>` : ''}</section>
   </div>`;
+  mountPortalFolios();
+}
+
+/* ---------- the client's files as 3D folders: live site, editor, quotation, bills, invoice ---------- */
+function portalDocs(p) {
+  const m = money(p), h = p.hosting || {}, out = [];
+  if (m.unpriced) return out;
+  out.push({ kind: 'quote', name: 'Quotation', meta: p.no, stage: '' });
+  p.stages.forEach((s, i) => { if (s.billDate || m.alloc[i].got > 0) out.push({ kind: 'bill', name: `Bill ${i + 1}`, meta: s.label, a: m.alloc[i], stage: s.id }); });
+  if (p.invoiceDate || m.balance <= 0) out.push({ kind: 'invoice', name: 'Invoice', meta: p.no, stage: '' });
+  if (h.include && (h.domains || []).length) out.push({ kind: 'hosting', name: 'Domain & hosting', meta: `${h.domains.length} domain${h.domains.length > 1 ? 's' : ''}`, stage: '' });
+  return out;
+}
+function portalFiles(p) {
+  const nd = portalDocs(p).length, nl = folioLinkItems(p).length;
+  if (!nd && !nl) return '';
+  return `<section class="fo-dark fo-wrap po-files"><div class="fo-head"><div><h3>Your files</h3><span>Swipe or use the arrows · tap the open folder to view it</span></div>
+      <div class="fo-pills">${nl ? `<span>${Folio.icon('site')}Sites (${nl})</span>` : ''}${nd ? `<span>${Folio.icon('doc')}Documents (${nd})</span>` : ''}</div></div>
+    <div class="po-folio" data-p="${esc(p.id)}"></div></section>`;
+}
+function portalOpenDoc(p, kind, stage) {
+  openDocView(kind === 'bill' ? buildBill(p, stage) : kind === 'invoice' ? buildInvoice(p) : kind === 'hosting' ? buildHostingSheet(p) : buildQuotation(p));
+}
+function mountPortalFolios() {
+  if (!window.Folio) return;
+  $$('.po-folio').forEach(el => {
+    const p = projectById(el.dataset.p); if (!p) return;
+    const items = [...folioLinkItems(p), ...portalDocs(p).map(d => folioDocItem(p, d, { stage: d.stage }))];
+    Folio.mount(el, items, {
+      key: 'po-' + p.id, label: 'Your files',
+      detail: it => it.kind === 'doc'
+        ? folioDocDetail(p, it, `<button class="fd-btn solid" data-portal="doc" data-p="${esc(p.id)}" data-kind="${it.docKind}" data-stage="${esc(it.stage)}">Open ${esc(it.title)}</button>`)
+        : folioSiteDetail(it),
+      onOpen: it => it.url ? window.open(it.url, '_blank', 'noopener') : portalOpenDoc(p, it.docKind, it.stage)
+    });
+  });
 }
 
 /* ---------- owner: the link card in a project's Tracking tab ---------- */

@@ -68,6 +68,8 @@ function render() {
   $('#main').dataset.view = UI.view;
   renderPanel();
   if (UI.view === 'project' || UI.view === 'services') renderPreview();
+  if (UI.view === 'project' && UI.etab === 'files') mountProjectFolio(cur());
+  if (UI.view === 'works') updateShowLink();
   // on narrow screens, slide the current status step and the open tab into view
   [['.flow-steps', '.fs.cur'], ['.ptabs', 'button.on']].forEach(([box, cur]) => {
     const b = $(box), c = b && b.querySelector(cur);
@@ -238,10 +240,23 @@ function secClientCard(p, c) {
 }
 
 function docsGallery(p) {
-  const curTab = UI.tab === 'bill' ? `bill:${UI.billStage}` : UI.tab;
-  return `<section class="card"><div class="card-h"><h3>Documents</h3><span class="mut sm">Click a file to preview it on the right</span></div>
-    <div class="dgal">${projectDocs(p).map(d => docCard(p, d, d.tab === curTab)).join('')}</div>
-    <p class="mut sm" style="margin:14px 0 0">Use <b>Send</b> or <b>Save PDF</b> above the preview. In the print dialog choose <b>Save as PDF</b>, paper <b>A4</b>, margins <b>None</b>, and turn on <b>Background graphics</b>.</p></section>`;
+  const nd = projectDocs(p).length, nl = folioLinkItems(p).length;
+  return `<section class="fo-dark fo-wrap"><div class="fo-head"><div><h3>Files</h3><span>Swipe, drag or use ← → · the open file shows in the preview</span></div>
+      <div class="fo-pills"><span>${ico('file')}Documents (${nd})</span><span>${ico('globe')}Sites (${nl})</span>${nl ? '' : '<a href="#" data-act="etab" data-v="overview">+ Add live site / editor links</a>'}</div></div>
+    <div id="pj-folio"></div></section>
+    <p class="mut sm" style="margin:14px 2px 0">Use <b>Send</b> or <b>Save PDF</b> above the preview. In the print dialog choose <b>Save as PDF</b>, paper <b>A4</b>, margins <b>None</b>, and turn on <b>Background graphics</b>.</p></section>`;
+}
+
+/* show one document in the preview; quiet = chosen in the folio, so don't jump the page */
+function openDocTab(t, quiet) {
+  if (t.startsWith('bill:')) { UI.tab = 'bill'; UI.billStage = t.slice(5); } else { UI.tab = t; UI.billStage = null; }
+  if (!$('#pv-pages')) { UI.etab = 'files'; rerenderView(); return; }
+  $$('.preview .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $$('.dcard').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (!quiet && $('#pj-folio')) mountProjectFolio(cur());
+  renderPanel();
+  renderPreview();
+  if (!quiet && window.innerWidth < 1100) $('.preview')?.scrollIntoView({ behavior: 'smooth' });
 }
 
 function previewPane(p) {
@@ -937,17 +952,9 @@ function onClick(e) {
     }
     case 'stage-add': p.stages.push({ id: uid('st'), label: 'Stage ' + (p.stages.length + 1), pct: Math.max(0, 100 - money(p).pctSum), dueDate: '', billDate: '' }); committed('p'); rerenderView(); break;
     case 'dl-defaults': if (p.deliverables.length && !confirm('Replace the deliverables with your default list?')) return; p.deliverables = deliverablesFor(p.stages); committed('p'); rerenderView(); break;
-    case 'tab': {
-      const t = a.dataset.tab;
-      if (t.startsWith('bill:')) { UI.tab = 'bill'; UI.billStage = t.slice(5); } else { UI.tab = t; UI.billStage = null; }
-      if (!$('#pv-pages')) { UI.etab = 'files'; rerenderView(); break; }
-      $$('.preview .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-      $$('.dcard').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-      renderPanel();
-      renderPreview();
-      if (window.innerWidth < 1100) $('.preview')?.scrollIntoView({ behavior: 'smooth' });
-      break;
-    }
+    case 'tab': openDocTab(a.dataset.tab); break;
+    case 'fo-preview': $('.preview')?.scrollIntoView({ behavior: 'smooth' }); break;
+    case 'copy-url': navigator.clipboard.writeText(a.dataset.url).then(() => toast('Link copied'), () => toast('Could not copy', 'err')); break;
     case 'print': { const spec = currentSpec(); if (spec) printSpec(spec); break; }
     case 'copy-prompt': copyText(aiPrompt(UI.view === 'project' ? p : null)); break;
     case 'xl-template': {

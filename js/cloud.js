@@ -345,27 +345,22 @@ async function bootPortal() {
 function renderPortal(updated) {
   const pr = S.profile, u = Cloud.session.user;
   const wa = waNumber(pr.phone);
-  $('#auth-root').innerHTML = `<div class="portal">
-    <header class="po-h"><div><b>${esc(pr.studio || pr.name)}</b><div class="mut sm">Signed in as ${esc(u.name)}</div></div>
+  document.body.classList.add('fo-page');
+  $('#auth-root').innerHTML = `<div class="portal dk">
+    <header class="po-h po-bar"><div class="sv-brand">${pr.logo ? `<img src="${esc(pr.logo)}" alt="">` : `<span class="brand-mark">${esc(initials(pr.studio || pr.name))}</span>`}<div><b>${esc(pr.studio || pr.name)}</b><div class="mut sm">Signed in as ${esc(u.name)}</div></div></div>
       <div class="acts"><button class="btn sm" data-portal="reload">Refresh</button><button class="btn sm ghost" data-portal="pw">Password</button><button class="btn sm ghost" data-portal="out">Sign out</button></div></header>
     ${S.projects.length ? S.projects.map(portalProject).join('') : '<section class="card"><b>Nothing to show yet</b><p class="mut">Your project will appear here once it is shared.</p></section>'}
     <section class="card"><div class="card-h"><h3>Questions?</h3></div><p class="sm">${esc(pr.name)}</p>
       <div class="acts">${pr.email ? `<a class="btn sm" href="mailto:${esc(pr.email)}">Email</a>` : ''}${wa ? `<a class="btn sm" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
       ${updated ? `<p class="mut sm">Last updated ${esc(bkWhen(updated))}</p>` : ''}</section>
   </div>`;
+  mountPortalFolios();
 }
 
 function portalProject(p) {
-  const m = money(p), h = p.hosting || {};
-  const issued = p.stages.map((s, i) => ({ s, i })).filter(({ s, i }) => !m.unpriced && (s.billDate || m.alloc[i].got > 0));
-  const docs = [...(m.unpriced ? [] : [['quote', 'Quotation', '']]), ...issued.map(({ s, i }) => ['bill', `Bill ${i + 1} · ${s.label}`, s.id]),
-    ...(!m.unpriced && (p.invoiceDate || m.balance <= 0) ? [['invoice', 'Invoice', '']] : []),
-    ...(h.include && ((h.domains || []).length) ? [['hosting', 'Domain & hosting', '']] : [])];
-  const links = p.links.filter(l => l.url);
-  return `${statusVisual(p)}
-    ${docs.length || links.length ? `<section class="card"><div class="card-h"><h3>Documents &amp; links</h3></div>
-      ${docs.length ? `<div class="chips">${docs.map(([k, l, id]) => `<button class="btn sm" data-portal="doc" data-p="${esc(p.id)}" data-kind="${k}" data-stage="${esc(id)}">📄 ${esc(l)}</button>`).join('')}</div>` : ''}
-      ${links.length ? `<div class="po-links" style="margin-top:8px">${links.map(l => `<a class="btn sm" href="${esc(/^https?:\/\//i.test(l.url) ? l.url : 'https://' + l.url)}" target="_blank" rel="noopener">${esc(l.kind)} ↗</a>`).join('')}</div>` : ''}</section>` : ''}
+  const other = p.links.filter(l => l.url && !FOLIO_LINKS[l.kind]);
+  return `${statusVisual(p, portalFiles(p))}
+    ${other.length ? `<section class="card"><div class="card-h"><h3>Other links</h3></div><div class="po-links">${other.map(l => `<a class="btn sm" href="${esc(linkHref(l.url))}" target="_blank" rel="noopener">${esc(l.kind)} ↗</a>`).join('')}</div></section>` : ''}
     ${p.changes.length ? `<section class="card"><div class="card-h"><h3>Changes you asked for</h3></div><div class="dls2">${p.changes.map(c => `<div class="dl-r"><div class="grow">${esc(c.request || 'Change')}</div><span class="spill">${esc(c.status)}</span>${num(c.charge) ? `<b>${inr(c.charge)}</b>` : ''}</div>`).join('')}</div></section>` : ''}`;
 }
 
@@ -391,10 +386,7 @@ async function portalClick(e) {
   if (act === 'reload') location.reload();
   else if (act === 'out') signOut();
   else if (act === 'pw') passwordModal();
-  else if (act === 'doc') {
-    const p = projectById(a.dataset.p);
-    openDocView(a.dataset.kind === 'bill' ? buildBill(p, a.dataset.stage) : a.dataset.kind === 'invoice' ? buildInvoice(p) : a.dataset.kind === 'hosting' ? buildHostingSheet(p) : buildQuotation(p));
-  }
+  else if (act === 'doc') portalOpenDoc(projectById(a.dataset.p), a.dataset.kind, a.dataset.stage);
   else if (act === 'close') $('#doc-view').remove();
   else if (act === 'print') printSpec(Portal.spec);
   else if (act === 'download') {

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#060807">
+  <link rel="icon" href="icons/fourfold.svg" type="image/svg+xml">
+  <title>Selected work</title>
+  <!-- Four Fold showcase: the works picked in "Share your skills" travel inside the link (#…), so nothing is stored on a server. -->
+  <link rel="stylesheet" href="css/folio.css?v=12">
+  <style>
+    :root { --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; --g1: #4fe394; --g2: #17a956; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { background: #050706; color: #eef3f0; font-family: var(--font); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    a { color: inherit; }
+
+    /* launch: the Four Fold mark unfolds, then "by creeze studio" */
+    #splash { position: fixed; inset: 0; z-index: 100; background: radial-gradient(50% 40% at 50% 45%, #10241a, #050706 70%); display: grid; place-items: center; transition: opacity .6s ease, visibility .6s, transform .8s cubic-bezier(.6,0,.2,1); cursor: pointer; }
+    #splash.out { opacity: 0; visibility: hidden; transform: scale(1.08); }
+    .ff-stage { display: flex; flex-direction: column; align-items: center; gap: 24px; perspective: 900px; animation: ff-in .5s cubic-bezier(.2,.7,.2,1) both; }
+    .ff-mark { position: relative; width: 112px; height: 137px; transform-style: preserve-3d; filter: drop-shadow(0 0 30px rgba(79,227,148,.25)); }
+    .ff-col, .ff-mark i { position: absolute; inset: 0; transform-style: preserve-3d; }
+    .ff-mark i { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .ff-tl { background: #f1f1ee; clip-path: polygon(50% 0, 0 72.7%, 50% 72.7%); }
+    .ff-tr { background: #b8b6ad; clip-path: polygon(50% 0, 100% 72.7%, 50% 72.7%); }
+    .ff-bl { background: #86867e; clip-path: polygon(0 72.7%, 50% 72.7%, 25.1% 100%); }
+    .ff-br { background: var(--g1); clip-path: polygon(50% 72.7%, 100% 72.7%, 74.9% 100%); }
+    .ff-r { transform-origin: 50% 50%; animation: ff-open .75s cubic-bezier(.65,0,.25,1) .45s both; }
+    .ff-bl, .ff-br { transform-origin: 50% 72.7%; animation: ff-flap .6s cubic-bezier(.6,0,.2,1) both; }
+    .ff-bl { animation-delay: 1.1s; } .ff-br { animation-delay: 1.24s; }
+    .ff-line { position: absolute; left: -14px; right: -14px; bottom: -14px; height: 2px; border-radius: 2px; background: var(--g1); box-shadow: 0 0 12px var(--g1); transform: scaleX(0); animation: ff-line .5s cubic-bezier(.6,0,.2,1) 1.7s both; }
+    .ff-word { font-size: 25px; font-weight: 600; letter-spacing: .01em; animation: ff-word .55s ease 1.85s both; }
+    .ff-by { margin-top: -14px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: rgba(238,243,240,.55); animation: ff-word .55s ease 2.1s both; }
+    .ff-by b { color: var(--g1); font-weight: 600; }
+    @keyframes ff-in { from { opacity: 0; transform: scale(.92); } }
+    @keyframes ff-open { from { transform: rotateY(-180deg); } }
+    @keyframes ff-flap { 0% { transform: rotateX(180deg); opacity: 0; } 49% { opacity: 0; } 50% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+    @keyframes ff-line { to { transform: scaleX(1); } }
+    @keyframes ff-word { from { opacity: 0; transform: translateY(6px); } }
+
+    /* background: glow, drifting light and a moving floor grid */
+    .sh-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: linear-gradient(180deg, #0a0f0c, #050706 60%); }
+    .sh-bg .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; animation: orb 18s ease-in-out infinite alternate; }
+    .sh-bg .a { width: 52vw; height: 52vw; left: 24vw; top: -18vw; background: radial-gradient(circle, rgba(46,190,110,.45), transparent 65%); }
+    .sh-bg .b { width: 38vw; height: 38vw; right: -10vw; bottom: 0; background: radial-gradient(circle, rgba(40,140,170,.25), transparent 65%); animation-duration: 24s; }
+    .sh-bg .floor { position: absolute; left: -50%; right: -50%; bottom: -8vh; height: 58vh; transform: perspective(520px) rotateX(72deg); transform-origin: 50% 100%;
+      background-image: linear-gradient(rgba(79,227,148,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(79,227,148,.16) 1px, transparent 1px); background-size: 64px 64px;
+      -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%); mask-image: linear-gradient(to top, #000 10%, transparent 85%); animation: floor 4s linear infinite; }
+    @keyframes orb { to { transform: translate(-6vw, 5vh) scale(1.12); } }
+    @keyframes floor { to { background-position: 0 64px; } }
+
+    .sh { max-width: 1100px; margin: 0 auto; padding: 14px 18px 40px; }
+    .rise { animation: rise .9s cubic-bezier(.2,.8,.16,1) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(26px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+    .sh-top { position: sticky; top: 10px; z-index: 600; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 22px; border: 1px solid rgba(255,255,255,.1);
+      background: rgba(14,18,16,.6); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 14px 34px rgba(0,0,0,.45); }
+    .sh-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; flex: 1; }
+    .sh-brand svg { width: 26px; height: 32px; flex: none; }
+    .sh-brand > span { min-width: 0; }
+    .sh-brand b { display: block; font-size: 15px; }
+    .sh-brand small { display: block; font-size: 12px; color: rgba(238,243,240,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sh-count { font-size: 12.5px; color: rgba(238,243,240,.7); padding: 7px 13px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); white-space: nowrap; }
+    .sh-cta { font-size: 13px; font-weight: 650; padding: 8px 15px; border-radius: 16px; text-decoration: none; color: #062b16; background: linear-gradient(180deg, #6ff0a8, #22b863); box-shadow: 0 0 22px rgba(79,227,148,.45), inset 0 1px 0 rgba(255,255,255,.5); white-space: nowrap; }
+
+    .sh-hero { text-align: center; padding: 64px 10px 26px; }
+    .sh-kicker { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 18px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--g1); }
+    .sh-kicker i { width: 7px; height: 7px; border-radius: 50%; background: var(--g1); box-shadow: 0 0 10px var(--g1); animation: pulse 2s infinite; }
+    @keyframes pulse { 50% { opacity: .35; } }
+    .sh-hero h1 { margin: 0 auto; max-width: 860px; font-size: clamp(34px, 6.4vw, 72px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700;
+      background: linear-gradient(180deg, #fff 30%, rgba(255,255,255,.55)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .sh-hero h1 em { font-style: normal; background: linear-gradient(90deg, #8ff5bd, #2fcf78); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .sh-sub { max-width: 620px; margin: 18px auto 0; font-size: 16px; line-height: 1.55; color: rgba(238,243,240,.65); }
+
+    .sh-types { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin: 6px 0 22px; }
+    .sh-types button { appearance: none; font: inherit; font-size: 13px; font-weight: 550; padding: 8px 15px; border-radius: 20px; cursor: pointer; color: rgba(238,243,240,.8);
+      background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); transition: all .25s; }
+    .sh-types button:hover { background: rgba(255,255,255,.1); }
+    .sh-types button.on { color: #062b16; background: linear-gradient(180deg, #6ff0a8, #22b863); border-color: transparent; box-shadow: 0 0 18px rgba(79,227,148,.35); }
+    .sh-types span { opacity: .6; margin-left: 4px; }
+
+    .sh-folio { padding: 8px 4px 4px; background: radial-gradient(120% 90% at 50% 0%, rgba(38,44,41,.85), rgba(14,16,15,.85) 50%, rgba(8,9,9,.9)); border: 1px solid rgba(255,255,255,.07); }
+    .sh-folio .fo-stage { height: 380px; }
+    .sh-folio .fo-track { transition: transform .6s cubic-bezier(.2,.8,.16,1); }
+    .sh-folio .fo-detail { transform-origin: 50% 0; }
+    .sh-folio .fo-detail.in { animation: page .8s cubic-bezier(.2,.8,.16,1) both; }
+    @keyframes page { from { opacity: 0; transform: perspective(1200px) rotateX(-78deg) translateY(-10px); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+    .fd-intro { margin: 12px 0 0; font-size: 14.5px; line-height: 1.55; color: rgba(255,255,255,.92); max-width: 720px; }
+    .sh-folio .fd-view { max-width: 920px; }
+
+    .sh-contact { margin: 34px auto 0; max-width: 760px; text-align: center; padding: 34px 22px; border-radius: 28px; border: 1px solid rgba(255,255,255,.09);
+      background: radial-gradient(90% 120% at 50% 0%, rgba(79,227,148,.14), transparent 60%), linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 24px 60px rgba(0,0,0,.45); }
+    .sh-contact h2 { margin: 0; font-size: clamp(22px, 3.4vw, 32px); letter-spacing: -.02em; }
+    .sh-contact p { margin: 10px 0 20px; color: rgba(238,243,240,.65); }
+    .sh-acts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+    .sh-acts a { font-size: 13.5px; font-weight: 600; padding: 10px 18px; border-radius: 14px; text-decoration: none; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15); }
+    .sh-acts a:first-child { color: #062b16; background: linear-gradient(180deg, #6ff0a8, #22b863); border-color: transparent; box-shadow: 0 0 20px rgba(79,227,148,.35); }
+
+    .sh-foot { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 40px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: rgba(238,243,240,.45); }
+    .sh-foot svg { width: 14px; height: 17px; }
+    .sh-foot b { color: rgba(238,243,240,.8); font-weight: 600; }
+    .sh-empty { text-align: center; padding: 120px 20px; color: rgba(238,243,240,.7); }
+
+    @media (max-width: 620px) {
+      .sh { padding: 10px 10px 30px; }
+      .sh-count { display: none; }
+      .sh-hero { padding: 44px 6px 18px; }
+      .sh-sub { font-size: 14.5px; }
+      .sh-folio .fo-stage { height: 290px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .ff-stage, .ff-r, .ff-bl, .ff-br, .ff-line, .ff-word, .ff-by, .rise, .sh-bg *, .fo-detail.in { animation-duration: .01s !important; animation-delay: 0s !important; } }
+  </style>
+</head>
+<body>
+  <div id="splash" aria-hidden="true">
+    <div class="ff-stage">
+      <div class="ff-mark">
+        <div class="ff-col"><i class="ff-tl"></i><i class="ff-bl"></i></div>
+        <div class="ff-col ff-r"><i class="ff-tr"></i><i class="ff-br"></i></div>
+        <b class="ff-line"></b>
+      </div>
+      <div class="ff-word">Four Fold</div>
+      <div class="ff-by">by <b id="ff-studio">creeze studio</b></div>
+    </div>
+  </div>
+  <div class="sh-bg" aria-hidden="true"><i class="orb a"></i><i class="orb b"></i><div class="floor"></div></div>
+  <main class="sh" id="sh"></main>
+
+  <script src="js/folio.js?v=12"></script>
+  <script>
+  (function () {
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const safeUrl = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : '';   // links only ever open web pages
+    const host = u => String(u || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+    const listAnd = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+    const PLURAL = { 'Portfolio website': 'portfolio websites', 'Studio / firm website': 'studio websites', 'Business website': 'business websites', 'Interactive map': 'interactive maps', 'Learning tool': 'learning tools', 'Web app / tool': 'web tools', '3D / animation': '3D experiences', Other: 'web projects' };
+    const MARK = '<svg viewBox="0 0 311 381" aria-hidden="true"><path d="M155.5 0 0 277h155.5z" fill="#f1f1ee"/><path d="M155.5 0 311 277H155.5z" fill="#b8b6ad"/><path d="M0 277h155.5L78 381z" fill="#86867e"/><path d="M155.5 277H311l-78 104z" fill="#4fe394"/></svg>';
+    const root = document.getElementById('sh');
+
+    function bytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+    async function unpack(h) {
+      const t = h[0], b = bytes(h.slice(1));
+      if (t === 'z') return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+      return JSON.parse(new TextDecoder().decode(b));
+    }
+
+    let splashGone;
+    const splashDone = new Promise(r => (splashGone = r));
+    (function splash() {
+      const s = document.getElementById('splash'), quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const end = () => { if (!s.parentNode) return; s.classList.add('out'); splashGone(); setTimeout(() => s.remove(), 800); };
+      setTimeout(end, quick ? 500 : 3000); s.addEventListener('click', end);
+    })();
+
+    function clean(d) {
+      const w = (Array.isArray(d.w) ? d.w : []).map(x => ({ name: String(x.n || 'Untitled'), url: safeUrl(x.u), repo: safeUrl(x.r), intro: String(x.i || ''), type: String(x.y || 'Other'),
+        status: x.st === 'In development' ? 'In development' : 'Live', tech: (Array.isArray(x.t) ? x.t : []).map(String).slice(0, 10), img: safeUrl(x.im), kind: x.k === 'client' ? 'client' : 'hobby' }));
+      const c = d.c || {};
+      return { name: String(d.n || ''), studio: String(d.s || ''), works: w, contact: d.c ? { phone: String(c.p || ''), email: /^[^\s@<>"']+@[^\s@<>"']+$/.test(c.e || '') ? c.e : '', web: safeUrl(c.w && !/^https?:/i.test(c.w) ? 'https://' + c.w : c.w) } : null };
+    }
+
+    function detail(w) {
+      const live = w.status === 'Live';
+      return `<div class="fd-top"><div><h4>${esc(w.name)}</h4><p>${esc(w.type)} · ${w.kind === 'client' ? 'Client project' : 'Personal project'}</p></div><span class="fd-pill">${live ? 'Live' : 'In development'}</span></div>
+        ${w.intro ? `<p class="fd-intro">${esc(w.intro)}</p>` : ''}
+        ${w.tech.length ? `<div class="fd-tags">${w.tech.map(t => `<em>${esc(t)}</em>`).join('')}</div>` : ''}
+        ${w.url ? `<div class="fd-view"><span class="fo-shot fr" data-frame="${esc(w.url)}"><i class="fo-url">${esc(host(w.url))}</i></span></div>` : ''}
+        <div class="fd-acts">${w.url ? `<a class="fd-btn solid" href="${esc(w.url)}" target="_blank" rel="noopener">Visit site ↗</a>` : ''}${w.repo ? `<a class="fd-btn" href="${esc(w.repo)}" target="_blank" rel="noopener">View code ↗</a>` : ''}</div>`;
+    }
+
+    function page(d) {
+      const who = d.studio || d.name || 'creeze studio';
+      document.getElementById('ff-studio').textContent = who;
+      document.title = `Selected work · ${who}`;
+      const types = [...new Set(d.works.map(w => w.type))];
+      const c = d.contact, wa = c && c.phone ? c.phone.replace(/\D/g, '') : '';
+      const waNum = wa.length === 10 ? '91' + wa : wa;
+      root.innerHTML = `
+        <header class="sh-top rise"><a class="sh-brand" href="#top">${MARK}<span><b>${esc(who)}</b>${d.name && d.studio ? `<small>${esc(d.name)} · web design &amp; development</small>` : '<small>web design &amp; development</small>'}</span></a>
+          <span class="sh-count">${d.works.length} work${d.works.length === 1 ? '' : 's'}</span>${c ? '<a class="sh-cta" href="#contact">Let’s talk</a>' : ''}</header>
+        <section class="sh-hero"><p class="sh-kicker rise" style="animation-delay:.05s"><i></i>Selected work</p>
+          <h1 class="rise" style="animation-delay:.12s">Websites <em>designed &amp; built</em>${d.name ? `<br>by ${esc(d.name.split(' ')[0])}` : ''}</h1>
+          <p class="sh-sub rise" style="animation-delay:.22s">${esc(listAnd(types.map(t => PLURAL[t] || 'web projects')).replace(/^\w/, x => x.toUpperCase()))} — hand-coded, responsive and fast. Swipe through the folders and open one to try the live site.</p></section>
+        ${types.length > 1 ? `<nav class="sh-types rise" style="animation-delay:.3s"><button class="on" data-t="">All<span>${d.works.length}</span></button>${types.map(t => `<button data-t="${esc(t)}">${esc(t)}<span>${d.works.filter(w => w.type === t).length}</span></button>`).join('')}</nav>` : ''}
+        <section class="fo-dark sh-folio rise" style="animation-delay:.36s"><div id="folio"></div></section>
+        ${c && (waNum || c.email || c.web) ? `<section class="sh-contact rise" id="contact"><h2>Want a site like these?</h2><p>Tell me about your work or business — I’ll reply soon.</p>
+          <div class="sh-acts">${waNum ? `<a href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}">Email</a>` : ''}${c.web ? `<a href="${esc(c.web)}" target="_blank" rel="noopener">${esc(host(c.web))}</a>` : ''}</div></section>` : ''}
+        <footer class="sh-foot">${MARK}<span>Made with <b>Four Fold</b> · by <b>${esc(who)}</b></span></footer>`;
+      const mount = t => {
+        const list = d.works.filter(w => !t || w.type === t);
+        Folio.mount(document.getElementById('folio'), list.map(w => ({ kind: 'work', label: w.name, title: w.name, meta: w.type, sub: `${w.type}${w.tech.length ? ' · ' + w.tech.slice(0, 2).join(', ') : ''}`,
+          stat: w.status === 'Live' ? 'Live' : 'In dev', img: w.img, frame: w.img ? '' : w.url, url: w.url || w.repo })), {
+          key: 'show-' + t, start: 0, label: 'Works', detail: (it, i) => detail(list[i]),
+          onOpen: it => { if (it.url) window.open(it.url, '_blank', 'noopener'); }
+        });
+      };
+      mount('');
+      root.querySelectorAll('.sh-types button').forEach(b => b.onclick = () => { root.querySelectorAll('.sh-types button').forEach(x => x.classList.toggle('on', x === b)); mount(b.dataset.t); });
+      // the folders lean a little toward the pointer
+      const box = root.querySelector('.sh-folio');
+      box.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        const tr = box.querySelector('.fo-track'); if (tr) tr.style.transform = `rotateX(${9 - y * 6}deg) rotateY(${x * 8}deg)`; });
+      box.addEventListener('pointerleave', () => { const tr = box.querySelector('.fo-track'); if (tr) tr.style.transform = ''; });
+    }
+
+    (async () => {
+      const h = location.hash.slice(1);
+      let d = null;
+      try { if (h) d = clean(await unpack(h)); } catch (e) { d = null; }
+      await splashDone;
+      if (!d || !d.works.length) { root.innerHTML = `<div class="sh-empty rise"><h2>This link is incomplete</h2><p>Copy the whole link from the message and open it again.</p></div>`; return; }
+      page(d);
+    })();
+    window.addEventListener('hashchange', () => location.reload());
+  })();
+  </script>
+</body>
+</html>

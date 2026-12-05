@@ -111,13 +111,19 @@ function projectDocs(p) {
   return docs;
 }
 
-function docCard(p, d, on) {
+/* amount, state line and how much of it is paid, for one document */
+function docInfo(p, d) {
   const m = money(p);
-  let amt = '', st = '', cls = '';
-  if (d.kind === 'quote') { amt = m.unpriced ? 'Fee open' : inr(m.total); st = fmtDate(p.date, 'short'); }
-  if (d.kind === 'bill') { amt = inr(d.a.due); st = d.a.paid ? 'Paid' : d.a.overdue ? 'Overdue' : d.a.partial ? `${inr(d.a.got)} in` : d.a.dueDate ? `Due ${fmtDate(d.a.dueDate, 'short')}` : 'Not paid'; cls = d.a.paid ? 'paid' : d.a.overdue ? 'late' : ''; }
-  if (d.kind === 'invoice') { amt = m.unpriced ? '—' : inr(m.total); st = m.total > 0 && m.balance <= 0 ? 'Paid in full' : `${inr(m.received)} received`; cls = 'dark'; }
+  let amt = '', st = '', cls = '', pct = null;
+  if (d.kind === 'quote') { amt = m.unpriced ? 'Fee open' : inr(m.total); st = fmtDate(p.date, 'short'); pct = m.unpriced ? null : pctOf(m.received, m.total); }
+  if (d.kind === 'bill') { amt = inr(d.a.due); st = d.a.paid ? 'Paid' : d.a.overdue ? 'Overdue' : d.a.partial ? `${inr(d.a.got)} in` : d.a.dueDate ? `Due ${fmtDate(d.a.dueDate, 'short')}` : 'Not paid'; cls = d.a.paid ? 'paid' : d.a.overdue ? 'late' : ''; pct = pctOf(d.a.got, d.a.due); }
+  if (d.kind === 'invoice') { amt = m.unpriced ? '—' : inr(m.total); st = m.total > 0 && m.balance <= 0 ? 'Paid in full' : `${inr(m.received)} received`; cls = 'dark'; pct = m.unpriced ? null : pctOf(m.received, m.total); }
   if (d.kind === 'hosting') { amt = `${(p.hosting.domains || []).length} domains`; st = `${(p.hosting.plans || []).length} plans`; }
+  return { amt, st, cls, pct };
+}
+
+function docCard(p, d, on) {
+  const { amt, st, cls } = docInfo(p, d);
   return `<button class="dcard k-${d.kind} ${cls} ${on ? 'on' : ''}" data-act="open-doc" data-pid="${p.id}" data-tab="${d.tab}" title="Open ${esc(d.name)}">
     <span class="dc-top">${ico('file')}<em>${esc(d.kind === 'bill' ? 'Bill' : d.kind === 'hosting' ? 'Sheet' : d.name)}</em></span>
     <b class="dc-n">${esc(d.name)}</b><span class="dc-meta">${esc(d.meta || '')}</span>
@@ -272,6 +278,51 @@ function fold(k, html, summary = '') {
   if (open) return h.replace('class="card"', 'class="card fold open"');
   const title = (html.match(/<h3>(.*?)<\/h3>/) || [])[1] || '';
   return `<section class="card fold"><div class="card-h"><h3 class="fold-t" data-act="fold" data-k="${k}">${ico('chev', 'fold-c')}${title}</h3>${summary ? `<span class="mut sm">${summary}</span>` : ''}</div></section>`;
+}
+
+/* ---------- folio items: documents and the project's links as 3D folders ---------- */
+const FOLIO_LINKS = { 'Live site': 'site', 'Dummy / preview': 'site', 'Editor panel': 'editor', 'Other': 'site' };
+const linkHref = u => /^https?:\/\//i.test(u) ? u : 'https://' + u;
+const linkHost = u => String(u || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+function folioLinkItems(p) {
+  return (p.links || []).filter(l => l.url && FOLIO_LINKS[l.kind]).map(l => ({
+    kind: FOLIO_LINKS[l.kind], url: linkHref(l.url), label: l.kind === 'Dummy / preview' ? 'Preview' : l.kind, title: l.kind === 'Dummy / preview' ? 'Preview site' : l.kind,
+    meta: linkHost(l.url), sub: l.note || linkHost(l.url), stat: l.kind === 'Editor panel' ? 'Edit' : 'Live', frame: linkHref(l.url) }));
+}
+function folioDocItem(p, d, extra = {}) {
+  const i = docInfo(p, d);
+  return { kind: 'doc', tab: d.tab, docKind: d.kind, label: d.name, title: d.name, meta: d.meta || '', sub: i.st, stat: i.amt, pct: i.pct,
+    paperTitle: (d.kind === 'bill' ? 'Bill' : d.kind === 'hosting' ? 'Hosting' : d.name).toUpperCase(), paperAmt: i.amt, ...extra };
+}
+/* the green detail panel for a document; acts = buttons html */
+function folioDocDetail(p, it, acts) {
+  const line = it.pct != null ? `<div class="fd-line"><i style="width:${it.pct}%"></i></div><div class="fd-cap"><span>${it.pct}% paid</span><span>${esc(it.stat)}</span></div>` : `<div class="fd-cap" style="margin-top:14px"><span>${esc(it.meta)}</span><span>${esc(it.stat)}</span></div>`;
+  return `<div class="fd-top"><div><h4>${esc(it.title)}</h4><p>${esc(p.title)}${it.meta ? ' · ' + esc(it.meta) : ''}</p></div><span class="fd-pill">${esc(it.sub)}</span></div>
+    ${line}
+    <div class="fd-row"><span class="fd-i">${Folio.icon('doc')}</span><div><b>${esc(clientLabel(clientOf(p)) || p.title)} — ${esc(it.title)}.pdf</b><small>${esc(p.no)} · ${esc(fmtDate(p.date, 'short'))}</small></div></div>
+    <div class="fd-acts">${acts}</div>`;
+}
+function folioSiteDetail(it, acts = '') {
+  return `<div class="fd-top"><div><h4>${esc(it.title)}</h4><p>${esc(it.meta)}</p></div><span class="fd-pill">${it.kind === 'editor' ? 'Content editor' : 'Live'}</span></div>
+    <div class="fd-view"><span class="fo-shot fr" data-frame="${esc(it.url)}"><i class="fo-url">${esc(it.meta)}</i></span></div>
+    <div class="fd-acts"><a class="fd-btn solid" href="${esc(it.url)}" target="_blank" rel="noopener">Open ${it.kind === 'editor' ? 'editor' : 'site'} ↗</a>${acts}</div>`;
+}
+
+/* the project Files tab */
+function mountProjectFolio(p) {
+  const el = $('#pj-folio'); if (!el || !window.Folio) return;
+  const docs = projectDocs(p).map(d => folioDocItem(p, d)), links = folioLinkItems(p), items = [...links, ...docs];
+  const curTab = UI.tab === 'bill' ? `bill:${UI.billStage}` : UI.tab;
+  const prev = Folio.state('pj-' + p.id), di = items.findIndex(it => it.tab === curTab);
+  const start = prev != null && items[prev] && !items[prev].tab ? prev : di >= 0 ? di : 0;   // a site you had open stays open
+  Folio.mount(el, items, {
+    key: 'pj-' + p.id, start, label: 'Project files',
+    detail: it => it.kind === 'doc'
+      ? folioDocDetail(p, it, `<button class="fd-btn solid" data-act="print">Save PDF</button><button class="fd-btn" data-act="msg-from-tab">Send</button><button class="fd-btn" data-act="fo-preview">Show preview</button>`)
+      : folioSiteDetail(it, `<button class="fd-btn" data-act="copy-url" data-url="${esc(it.url)}">Copy link</button>`),
+    onChange: it => { if (it.tab) openDocTab(it.tab, true); },
+    onOpen: it => { if (it.url) window.open(it.url, '_blank', 'noopener'); else openDocTab(it.tab); }
+  });
 }
 
 function initShell() {

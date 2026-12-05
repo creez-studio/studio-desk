@@ -193,11 +193,11 @@ const SHARE_KEY = 'studioDesk.share';
 function shareState() {
   if (!UI.share) {
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(SHARE_KEY) || '{}'); } catch (e) { saved = {}; }
-    UI.share = { sel: [], cat: 'all', type: 'all', to: '', text: null, style: 'pro', tech: true, code: false, contact: true, ...saved, sel: [], to: '', text: null };
+    UI.share = { sel: [], cat: 'all', type: 'all', to: '', text: null, style: 'pro', tech: true, code: false, contact: true, withLink: true, ...saved, sel: [], to: '', text: null, link: '', linkSig: '' };
   }
   return UI.share;
 }
-const saveShareOpts = () => { const { style, tech, code, contact } = UI.share; localStorage.setItem(SHARE_KEY, JSON.stringify({ style, tech, code, contact })); };
+const saveShareOpts = () => { const { style, tech, code, contact, withLink } = UI.share; localStorage.setItem(SHARE_KEY, JSON.stringify({ style, tech, code, contact, withLink })); };
 const listAnd = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const uniq = a => [...new Set(a)];
 
@@ -246,6 +246,7 @@ function composeShare(works, o) {
       types.forEach(t => { const g = works.filter(w => w.type === t); out.push('', TYPE_PLURAL[t].replace(/^\w/, c => c.toUpperCase()) + ':', ...g.map(item)); });
     } else out.push('', ...works.map(item).join('\n\n').split('\n'));
   }
+  if (o.link) out.push('', pro ? (n === 1 ? 'You can also see it in my showcase:' : 'You can see them all in one place here:') : short ? 'All in one place:' : 'See them all here:', o.link);
   out.push('');
   if (pro) out.push(n === 1 ? `If you'd like something similar for your work or business, I'd be happy to talk.` : `If you'd like a website like these for your work or business, I'd be happy to talk.`);
   else if (style === 'friendly') out.push(n === 1 ? 'Would love to know what you think!' : 'Would love to hear what you think!');
@@ -256,7 +257,36 @@ function composeShare(works, o) {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-const shareText = () => { const sh = shareState(); return sh.text != null ? sh.text : composeShare(pickedWorks(sh), sh); };
+const shareText = () => { const sh = shareState(); return sh.text != null ? sh.text : composeShare(pickedWorks(sh), { ...sh, link: sh.withLink ? sh.link : '' }); };
+
+/* ---------- the showcase link: the picked works packed into show.html#… (nothing stored on a server) ---------- */
+function showData(works, sh) {
+  const pr = S.profile;
+  return { v: 1, n: pr.name || '', s: pr.studio || '', c: sh.contact ? { p: pr.phone || '', e: pr.email || '', w: pr.website || '' } : null,
+    w: works.map(w => ({ n: w.name, u: w.url, r: sh.code ? w.repo : '', i: clipText(introOf(w), 240), y: w.type, st: w.status, t: w.tech.slice(0, 8), im: w.image, k: w.kind })) };
+}
+const b64url = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+async function packShow(obj) {
+  const json = JSON.stringify(obj);
+  if (window.CompressionStream) {
+    try { return 'z' + b64url(new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())); } catch (e) { /* plain below */ }
+  }
+  return 'j' + b64url(new TextEncoder().encode(json));
+}
+/* keep the link in step with what is picked; the message and the link box update when it changes */
+async function updateShowLink() {
+  const sh = shareState(), works = pickedWorks(sh);
+  if (!works.length) return;
+  const data = showData(works, sh), sig = JSON.stringify(data);
+  if (sig === sh.linkSig) return;
+  sh.linkSig = sig;
+  const link = new URL('show.html', location.href.split('#')[0]).href + '#' + await packShow(data);
+  if (sh.linkSig !== sig) return;
+  sh.link = link;
+  const box = $('#sh-link'); if (box) box.value = link;
+  const open = $('#sh-open'); if (open) open.href = link;
+  refreshShareText();
+}
 const refreshShareText = () => { const t = $('#sh-text'); if (t && UI.share.text == null) t.value = shareText(); };
 
 /* ---------- the page ---------- */
@@ -306,6 +336,9 @@ function vWorks() {
         <div class="wk-sty">${[['pro', 'Professional'], ['friendly', 'Friendly'], ['short', 'Short']].map(([k, l]) => `<button class="tab ${sh.style === k ? 'on' : ''}" data-act="wk-style" data-v="${k}">${l}</button>`).join('')}</div>
         <label class="fld"><span>To</span><input data-ui="sh-to" value="${esc(sh.to)}" placeholder="Their name (optional)" autocomplete="off"></label>
         <div class="wk-opts">${opt('tech', 'Tech used')}${opt('code', 'GitHub links')}${opt('contact', 'My contact')}</div>
+        <div class="wk-link"><div class="wk-link-h"><b>${ico('cube')}Showcase link</b><label class="chk"><input type="checkbox" data-ui="sh-withLink"${sh.withLink ? ' checked' : ''}><span>Add to message</span></label></div>
+          <div class="wk-link-r"><input id="sh-link" readonly value="${esc(sh.link)}" placeholder="Making your link…" onclick="this.select()"><button class="btn sm" data-act="sh-link-copy">${ico('copy')}Copy</button><a class="btn sm" id="sh-open" href="${esc(sh.link || '#')}" target="_blank" rel="noopener">Open ↗</a></div>
+          <span class="mut sm">A 3D page of the ${picked.length} work${picked.length === 1 ? '' : 's'} you picked, with live thumbnails. The works travel inside the link.</span></div>
         <textarea id="sh-text" data-ui="sh-text" rows="14">${esc(shareText())}</textarea>
         <p class="mut sm wk-hint">${sh.text != null ? 'Edited by you — <button class="lnkbtn" data-act="wk-rewrite">write it again</button>' : 'Changes with what you pick. Edit freely before sending.'}</p>
         <div class="wk-send"><button class="btn pri" data-act="sh-wa">${ico('chat')}WhatsApp</button><button class="btn" data-act="sh-copy">${ico('copy')}Copy</button><button class="btn" data-act="sh-mail">${ico('mail')}Email</button>${navigator.share ? `<button class="btn" data-act="sh-share">${ico('share')}Share…</button>` : ''}</div>
@@ -342,7 +375,7 @@ function shareField(el, e) {
   if (k === 'text') { if (e.type === 'input') { sh.text = el.value; const h = $('.wk-hint'); if (h && !h.dataset.e) { h.dataset.e = 1; h.innerHTML = 'Edited by you — <button class="lnkbtn" data-act="wk-rewrite">write it again</button>'; } } return; }
   if (k === 'to') { if (e.type === 'input') { sh.to = el.value; refreshShareText(); } return; }
   if (e.type !== 'change') return;
-  sh[k] = el.checked; sh.text = null; saveShareOpts(); refreshShareText();
+  sh[k] = el.checked; sh.text = null; saveShareOpts(); refreshShareText(); updateShowLink();
 }
 
 async function shareCopy(t) {
@@ -372,6 +405,7 @@ function worksAction(act, a) {
       return true;
     }
     case 'sh-copy': shareCopy(shareText()); return true;
+    case 'sh-link-copy': if (sh.link) navigator.clipboard.writeText(sh.link).then(() => toast('Showcase link copied'), () => { $('#sh-link')?.select(); toast('Select and copy the link', 'err'); }); return true;
     case 'sh-wa': window.open(`https://wa.me/?text=${encodeURIComponent(shareText())}`, '_blank', 'noopener'); return true;
     case 'sh-mail': {
       const ws = pickedWorks(sh), pr = S.profile;
