@@ -10,7 +10,9 @@
   };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${FO_ICONS[k] || FO_ICONS.doc}</svg>`;
-  const states = {};   // remembered open folder per folio key, so a redraw keeps your place
+  const states = {};
+  /* phones and tablets: no live sites inside folders, preview loads on tap, so swiping stays smooth */
+  const LITE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;   // remembered open folder per folio key, so a redraw keeps your place
 
   function face(it) {
     if (it.img) return `<span class="fo-shot"><img src="${esc(it.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nf');this.remove()"></span>`;
@@ -54,7 +56,7 @@
         f.chip.innerHTML = `<span><b>${esc(it.title)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.stat ? `<em>${esc(it.stat)}</em>` : ''}<i></i>`;
         f.chip.classList.remove('in'); void f.chip.offsetWidth; f.chip.classList.add('in');
         f.count.textContent = `${i + 1} / ${items.length}`;
-        if (f.detail) { f.detail.innerHTML = opts.detail(it, i); f.detail.classList.remove('in'); void f.detail.offsetWidth; f.detail.classList.add('in'); loadFrames(f.detail); }
+        if (f.detail) { f.detail.innerHTML = opts.detail(it, i); f.detail.classList.remove('in'); void f.detail.offsetWidth; f.detail.classList.add('in'); clearTimeout(f.ft); f.ft = setTimeout(() => loadFrames(f.detail), 450); }
         if (opts.onChange && why !== 'init') opts.onChange(it, i, why);
       }
     };
@@ -141,13 +143,17 @@
       c.classList.toggle('on', i === near);
       c.setAttribute('aria-selected', String(i === near));
       c.tabIndex = -1;
-      if (!live && Math.abs(i - near) <= 2) loadFrames(c);
+      if (!live && !LITE && Math.abs(i - near) <= 2) loadFrames(c);
     });
   }
 
   /* live-site thumbnails load only for folders near the front */
-  function loadFrames(root) {
+  function loadFrames(root, force) {
     root.querySelectorAll('.fr[data-frame]:not(.ld)').forEach(s => {
+      if (LITE && !force) {
+        if (!s.classList.contains('tap')) { s.classList.add('tap'); s.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); s.classList.remove('tap'); loadFrames(s.parentNode, true); }, { once: true }); }
+        return;
+      }
       s.classList.add('ld');
       const fr = document.createElement('iframe');
       fr.src = s.dataset.frame; fr.loading = 'lazy'; fr.tabIndex = -1; fr.setAttribute('aria-hidden', 'true');
