@@ -24,7 +24,16 @@ const ICONS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
-  x: '<path d="M6 6l12 12M18 6 6 18"/>'
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
+  map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
+  book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+  tool: '<path d="M15 4.5a4.5 4.5 0 0 0-4.3 5.9L4 17.1V20h2.9l6.7-6.7A4.5 4.5 0 0 0 19.5 9l-2.7 2.7-2.6-.9-.9-2.6z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.5 7.5-6.5s6.7 2.5 7.5 6.5"/>',
+  cube: '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
+  code: '<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>'
 };
 const ico = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
@@ -123,7 +132,7 @@ function docFan(p) {
 
 /* ---------- the rail (main sections) ---------- */
 const RAIL = [['dashboard', 'dash', 'Home'], ['projects', 'folder', 'Projects'], ['clients', 'users', 'Clients'], ['money', 'money', 'Money'], ['messages', 'chat', 'Messages']];
-const RAIL2 = [['hosting', 'globe', 'Hosting'], ['services', 'tag', 'Rates'], ['profile', 'sliders', 'Settings']];
+const RAIL2 = [['works', 'share', 'Share'], ['hosting', 'globe', 'Hosting'], ['services', 'tag', 'Rates'], ['profile', 'sliders', 'Settings']];
 
 function renderRail() {
   const r = $('#rail'); if (!r) return;
@@ -187,6 +196,7 @@ function renderPanel() {
         ${nav('#/dashboard', 'dash', 'Dashboard', 0, UI.view === 'dashboard')}
         ${nav('#/projects', 'folder', 'All projects', ps.length, UI.view === 'projects' && UI.filter === 'All')}
         ${nav('#/messages', 'clock', 'Follow-ups', timers, UI.view === 'messages', timers ? 'hot' : '')}
+        ${nav('#/works', 'share', 'Share your skills', (S.works || []).length, UI.view === 'works')}
       </div>
       <div class="pn-sec"><div class="pn-h">Status</div>
         ${GROUPS.map(g => grp('g:' + g.k, g.label, count(p => g.s.includes(p.status)), g.c)).join('')}

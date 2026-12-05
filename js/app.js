@@ -34,7 +34,7 @@ const cur = () => projectById(UI.id);
 function getRoot(name) {
   switch (name) {
     case 'p': return cur();
-    default: if (name && name.startsWith('P:')) return projectById(name.slice(2)); return null;
+    default: if (name && name.startsWith('P:')) return projectById(name.slice(2)); if (name && name.startsWith('W:')) return workById(name.slice(2)); return null;
     case 'prof': return S.profile;
     case 'cat': return S.catalog;
     case 'lib': return S.hostingLibrary;
@@ -62,7 +62,7 @@ function route() {
 function render() {
   const navKey = { project: 'projects', client: 'clients' }[UI.view] || UI.view;
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
-  const views = { dashboard: vDashboard, projects: vProjects, money: vMoney, project: vProject, clients: vClients, client: vClient, hosting: vHosting, services: vServices, profile: vProfile, messages: vMessages };
+  const views = { dashboard: vDashboard, projects: vProjects, money: vMoney, project: vProject, clients: vClients, client: vClient, hosting: vHosting, services: vServices, profile: vProfile, messages: vMessages, works: vWorks };
   const fn = views[UI.view] || vDashboard;
   $('#main').innerHTML = fn();
   $('#main').dataset.view = UI.view;
@@ -716,6 +716,7 @@ function rerenderAfter(rootName) {
 }
 
 function fieldHooks(rootName, root, k, v) {
+  if (rootName.startsWith('W:')) return workFieldHook(root, k, v);
   if (rootName === 'draft' && root._msg) {
     if (k === 'text') root.edited = true;
     if (k === 'subject') root.subjectEdited = true;
@@ -758,6 +759,7 @@ function balanceLastStage(p, changed) {
 }
 
 function onUiField(el, e) {
+  if (el.dataset.ui.startsWith('sh-')) return shareField(el, e);
   if (el.dataset.ui.startsWith('bk')) { if (e.type === 'change') backupSetting(el); return; }
   if (el.dataset.ui === 'q' && e.type === 'input') {
     UI.q = el.value;
@@ -965,7 +967,7 @@ function onClick(e) {
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
     case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), backupName()); break;
-    default: if (shellAction(act, a) || trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
+    default: if (shellAction(act, a) || worksAction(act, a) || trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
     case 'reset-all': if (!confirm('Erase all clients, projects and settings and start again? If you are signed in, your online copy is erased too. Export a backup first.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }

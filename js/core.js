@@ -37,6 +37,7 @@ function migrate(d) {
   d.clients = d.clients || [];
   d.projects = (d.projects || []).map(p => normaliseProject(p));
   d.meta = d.meta || {};
+  if (typeof normaliseWorks === 'function') normaliseWorks(d); else d.works = d.works || [];
   if (!Array.isArray(d.templates) || !d.templates.length) d.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
   (d.clients || []).forEach(c => { if (c.whatsapp == null) c.whatsapp = ''; });
   if (!d.meta.tplStatus) { const t = DEFAULT_TEMPLATES.find(x => x.id === 't-status'); if (t && !d.templates.some(x => x.id === t.id)) d.templates.splice(Math.max(0, d.templates.length - 1), 0, clone(t)); d.meta.tplStatus = true; }
