@@ -65,87 +65,124 @@ function financeData() {
 
 /* ---------- DASHBOARD ---------- */
 function vDashboard() {
-  const ps = S.projects;
-  const f = financeData();
+  const ps = S.projects, f = financeData();
   const now = todayISO(), ym = now.slice(0, 7), yr = now.slice(0, 4);
-  const month = f.pays.filter(r => (r.x.date || '').startsWith(ym)).reduce((s, r) => s + num(r.x.amount), 0);
-  const year = f.pays.filter(r => (r.x.date || '').startsWith(yr)).reduce((s, r) => s + num(r.x.amount), 0);
-  const active = ps.filter(p => !['Completed', 'Cancelled', 'Lead'].includes(p.status));
+  const earned = pre => f.pays.filter(r => (r.x.date || '').startsWith(pre)).reduce((s, r) => s + num(r.x.amount), 0);
+  const month = earned(ym), year = earned(yr);
+  const six = Array.from({ length: 6 }, (_, i) => { let y = +yr, mo = +ym.slice(5) - 5 + i; while (mo < 1) { mo += 12; y--; } const k = `${y}-${String(mo).padStart(2, '0')}`; return { k, n: monthNames[mo - 1], v: earned(k) }; });
+  const sixMax = Math.max(1, ...six.map(x => x.v));
+  const active = ps.filter(p => !['Completed', 'Cancelled', 'Lead', 'On hold'].includes(p.status));
+  const avgWork = active.length ? Math.round(active.reduce((s, p) => s + workPct(p), 0) / active.length) : 0;
+  const collectPct = pctOf(year, year + f.pendingTotal);
+  const received = ps.filter(p => p.status !== 'Cancelled').reduce((s, p) => s + money(p).received, 0);
+  const soon = f.pendingTotal - f.overdueTotal;
+  const attention = timerRows().filter(r => daysBetween(now, r.due) <= 10).slice(0, 6);
   const activity = ps.flatMap(p => (p.updates || []).map(u => ({ u, p }))).filter(r => r.u.date).sort((a, b) => b.u.date.localeCompare(a.u.date)).slice(0, 7);
   const hour = new Date().getHours();
   const hi = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const byGroup = GROUPS.filter(g => g.k !== 'hold').map(g => [g, active.filter(p => g.s.includes(p.status)).length]).filter(x => x[1]);
   return `
-  <div class="page-h"><div><h1>${hi}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</h1><p class="mut">${fmtDate(now)} · ${active.length} active projects · ${S.clients.length} clients</p></div>
-    <div class="acts">${btn('New client', 'new-client')}${btn('+ New project', 'new-project', '', 'pri')}</div></div>
-  <div class="stats">
-    <div class="stat"><span>Earned in ${monthNames[+ym.slice(5) - 1]}</span><b class="ok">${inr(month)}</b></div>
-    <div class="stat"><span>Earned in ${yr}</span><b>${inr(year)}</b></div>
-    <div class="stat dark"><span>Pending from clients</span><b>${inr(f.pendingTotal)}</b>${f.overdueTotal ? `<em class="late-n">${inr(f.overdueTotal)} overdue</em>` : ''}</div>
-    <div class="stat"><span>In discussion / quoted</span><b>${inr(f.pipeline)}</b></div>
-  </div>
-  <div class="grid2">
-    <section class="card"><div class="card-h"><h3>Active projects</h3><a class="lnk" href="#/projects">All projects →</a></div>
-      ${active.length ? `<div class="mini-list">${active.slice(0, 6).map(p => miniProject(p)).join('')}</div>` : emptyState('No active projects', 'Start one in under a minute.', btn('+ New project', 'new-project', '', 'pri'))}
-    </section>
-    <section class="card"><div class="card-h"><h3>Money to collect</h3><a class="lnk" href="#/money">Money →</a></div>
-      ${f.pending.length ? `<div class="due">${f.pending.slice(0, 8).map(r => `<a class="due-r" href="#/project/${r.p.id}" data-tab-bill="${r.s.id}">
-        <div><b>${esc(clientLabel(clientOf(r.p)))}</b><div class="mut sm">${esc(r.s.label)} ${stagePill(r.a)}</div></div><b>${inr(r.a.left)}</b></a>`).join('')}</div>`
-      : '<p class="mut">Nothing pending on committed work.</p>'}
-    </section>
-  </div>
-  ${(() => { const tr = timerRows(); return tr.length ? `<section class="card"><div class="card-h"><h3>Timers &amp; follow-ups</h3><a class="lnk" href="#/messages">Messages →</a></div><div class="tms">${tr.slice(0, 6).map(timerRowHtml).join('')}</div></section>` : ''; })()}
-  <section class="card"><div class="card-h"><h3>Latest updates</h3></div>
-    ${activity.length ? `<div class="tl">${activity.map(r => `<a class="tl-r k-${r.u.kind.toLowerCase().replace(/\W+/g, '-')}" href="#/project/${r.p.id}"><span class="tl-d">${esc(fmtDate(r.u.date, 'short'))}</span><span><b>${esc(clientLabel(clientOf(r.p)))}</b> — ${esc(r.u.title)}${r.u.note ? ` <span class="mut">· ${esc(r.u.note)}</span>` : ''}</span></a>`).join('')}</div>` : '<p class="mut">Updates you add to projects show here.</p>'}
-  </section>`;
-}
+  <div class="page-h"><div><p class="eyebrow">${fmtDate(now)}</p><h1>${hi}${S.profile.name ? ', ' + esc(S.profile.name.split(' ')[0]) : ''}</h1></div>
+    <div class="acts">${btn(ico('plus') + 'New client', 'new-client')}${btn(ico('plus') + 'New project', 'new-project', '', 'pri')}</div></div>
 
-function miniProject(p) {
-  const m = money(p), c = clientOf(p);
-  const pc = m.total ? Math.min(100, Math.round(m.received / m.total * 100)) : 0;
-  return `<div class="mini" data-href="#/project/${p.id}">
-    <div class="mini-t"><div><b>${esc(clientLabel(c))}</b> <span class="mut sm">${esc(p.title)}</span></div>${statusPill(p.status)}</div>
-    <div class="bar"><i style="width:${pc}%"></i></div>
-    <div class="mini-f sm"><span>${m.unpriced ? '<b>Fee not fixed yet</b>' : `<b>${inr(m.received)}</b> <span class="mut">of ${inr(m.total)}</span>`}</span><span class="links">${linkChips(p, 4)}</span></div>
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-h"><span>Collected in ${yr}</span>${ico('money')}</div>
+      <b class="kpi-v">${inr(year)}</b>
+      <div class="kpi-bar">${tickBar(collectPct)}<em>${collectPct}%</em></div>
+      <p class="kpi-f">of ${inr(year + f.pendingTotal)} earned and still due</p></div>
+    <div class="kpi dark"><div class="kpi-h"><span>Pending from clients</span>${ico('clock')}</div>
+      <b class="kpi-v">${inr(f.pendingTotal)}</b>
+      <div class="kpi-bar">${splitBar([{ v: f.overdueTotal, cls: 'late' }, { v: soon, cls: 'later' }])}</div>
+      <p class="kpi-f">${f.overdueTotal ? `<span class="tagc"><i class="dot c-red"></i>${inr(f.overdueTotal)} overdue</span>` : 'Nothing overdue'}</p></div>
+    <div class="kpi"><div class="kpi-h"><span>Active projects</span>${ico('folder')}</div>
+      <b class="kpi-v">${active.length}<small>avg ${avgWork}% done</small></b>
+      <div class="kpi-bar">${segBar(avgWork, 30)}</div>
+      <p class="kpi-f">${byGroup.map(([g, n]) => `<span class="tagc"><i class="dot c-${g.c}"></i>${n} ${esc(g.label.toLowerCase())}</span>`).join('') || 'No active work'}</p></div>
+    <div class="kpi"><div class="kpi-h"><span>This month</span>${ico('dash')}</div>
+      <b class="kpi-v">${inr(month)}</b>
+      <div class="spark" title="Last six months">${six.map(x => `<i class="${x.k === ym ? 'cur' : ''}" style="height:${Math.max(8, x.v / sixMax * 100)}%" title="${x.n}: ${inr(x.v)}"></i>`).join('')}</div>
+      <p class="kpi-f">${six[4].v ? `${inr(six[4].v)} in ${six[4].n}` : `${six[0].n} – ${six[5].n}`}</p></div>
+  </div>
+
+  <div class="dash">
+    <section class="card s8"><div class="card-h"><h3>Projects in progress</h3><a class="lnk" href="#/projects">All projects ${ico('arrow')}</a></div>
+      ${active.length ? `<div class="prows-h"><span>Project</span><span>Status</span><span>Work</span><span>Paid</span><span style="text-align:right">Next</span></div>
+        <div class="prows">${active.sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, 7).map(projectRow).join('')}</div>`
+      : emptyState('No active projects', 'Start one in under a minute.', btn('+ New project', 'new-project', '', 'pri'))}
+    </section>
+    <section class="card s4"><div class="card-h"><h3>Money overview</h3><a class="lnk" href="#/money">Details ${ico('arrow')}</a></div>
+      ${(() => { const parts = [{ v: received, cls: 'd-ink', label: 'Received' }, { v: f.pendingTotal, cls: f.overdueTotal ? 'd-amber' : 'd-hl', label: 'Pending' }, { v: f.pipeline, cls: 'd-grey', label: 'Quoted, not started' }];
+        const tot = parts.reduce((a, x) => a + x.v, 0);
+        return tot ? `<div class="money-split">${donut(parts, inr(tot), 'total work')}${legend(parts)}</div>` : '<p class="mut sm">Money shows here once projects have prices.</p>'; })()}
+      ${f.pending.length ? `<div class="sub-h">To collect next</div><div class="due">${f.pending.slice(0, 4).map(r => `<a class="due-r" href="#/project/${r.p.id}" data-tab-bill="${r.s.id}">
+        <div><b class="sm">${esc(clientLabel(clientOf(r.p)))}</b><div class="mut sm">${esc(r.s.label)}</div></div><div class="r"><b>${inr(r.a.left)}</b><div>${stagePill(r.a)}</div></div></a>`).join('')}</div>` : ''}
+    </section>
+    <section class="card s7"><div class="card-h"><h3>Needs attention</h3><a class="lnk" href="#/messages">Follow-ups ${ico('arrow')}</a></div>
+      ${attention.length ? `<div>${attention.map(r => `<div class="att" data-href="#/project/${r.p.id}"><span class="tm-k k-${r.kind.toLowerCase()}">${esc(r.kind)}</span>
+        <div class="grow"><b>${esc(clientLabel(clientOf(r.p)))}</b><span>${esc(r.label)}</span></div>${cdHtml(r.due)}</div>`).join('')}</div>`
+      : `<div class="allclear">${ico('check')}<div><b>All clear</b><div class="mut sm">No payments, replies or deadlines in the next 10 days.</div></div></div>`}
+    </section>
+    <section class="card s5"><div class="card-h"><h3>Recent activity</h3></div>
+      ${activity.length ? `<div class="tl">${activity.map(r => `<a class="tl-r k-${r.u.kind.toLowerCase().replace(/\W+/g, '-')}" href="#/project/${r.p.id}"><span class="tl-d">${esc(fmtDate(r.u.date, 'short'))}</span><span><b>${esc(clientLabel(clientOf(r.p)))}</b> · ${esc(r.u.title)}</span></a>`).join('')}</div>` : '<p class="mut sm">Updates you add to projects show here.</p>'}
+    </section>
   </div>`;
 }
 
-/* ---------- PROJECTS (cards) ---------- */
+function projectRow(p) {
+  const m = money(p), c = clientOf(p), w = workPct(p), pc = pctOf(m.received, m.total), nd = nextDue(p, m);
+  return `<a class="prow" href="#/project/${p.id}">
+    <div class="prow-id">${avatar(c, 'sm')}<div><b>${esc(clientLabel(c) || p.title)}</b><span>${esc(p.title)}</span></div></div>
+    <div>${statusPill(p.status)}</div>
+    <div class="prow-m">${segBar(w, 12, 'sm')}<b>${w}%</b></div>
+    <div class="prow-m"><span class="bar"><i style="width:${pc}%"></i></span><b>${m.unpriced ? '—' : pc + '%'}</b></div>
+    <div class="prow-n">${nextShort(nd, m)}</div>
+  </a>`;
+}
+
+const nextShort = (nd, m) => nd ? `<b>${inr(nd.a.left)}</b><span class="${nd.a.overdue ? 'acc' : 'mut'}">${nd.a.overdue ? `${nd.a.late}d overdue` : nd.a.partial ? `${inr(nd.a.got)} in` : nd.a.dueDate ? 'due ' + esc(fmtDate(nd.a.dueDate, 'short')) : 'no date set'}</span>`
+  : m.unpriced ? '<span class="mut">Fee open</span>' : '<span class="ok">Paid</span>';
+
+/* ---------- PROJECTS (cards or an editable list) ---------- */
 function vProjects() {
   const q = UI.q.toLowerCase();
-  const list = S.projects.filter(p => (UI.filter === 'All' || p.status === UI.filter) &&
+  const list = S.projects.filter(p => matchFilter(p) &&
     (!q || [p.title, p.no, clientLabel(clientOf(p)), clientOf(p).name].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
-  const used = new Set(S.projects.map(p => p.status));
+  const due = S.projects.filter(hasOverdue).length;
+  const chip = (v, label, n) => `<button class="chip ${UI.filter === v ? 'on' : ''}" data-act="filter" data-v="${esc(v)}">${esc(label)}${n != null ? ` <span class="mut">${n}</span>` : ''}</button>`;
   return `
-  <div class="page-h"><div><h1>Projects</h1><p class="mut">Progress, links, payments and changes for every client.</p></div>
-    <div class="acts">${btn('+ New project', 'new-project', '', 'pri')}</div></div>
-  <div class="filters">
-    <input class="search" placeholder="Search client, project or number…" value="${esc(UI.q)}" data-ui="q">
-    <div class="chips">${['All', ...PROJECT_STATUSES.filter(s => used.has(s))].map(s => `<button class="chip ${UI.filter === s ? 'on' : ''}" data-act="filter" data-v="${esc(s)}">${esc(s)}${s === 'All' ? '' : ` <span class="mut">${S.projects.filter(p => p.status === s).length}</span>`}</button>`).join('')}</div>
+  <div class="page-h"><div><p class="eyebrow">${S.projects.length} project${S.projects.length === 1 ? '' : 's'}${UI.filter !== 'All' ? ' · showing ' + esc(filterLabel(UI.filter)) : ''}</p><h1>Projects</h1></div>
+    <div class="acts"><div class="vtoggle"><button class="${UI.pview !== 'list' ? 'on' : ''}" data-act="pview" data-v="cards">${ico('grid')}Cards</button><button class="${UI.pview === 'list' ? 'on' : ''}" data-act="pview" data-v="list">${ico('list')}List</button></div>
+      ${btn(ico('plus') + 'New project', 'new-project', '', 'pri')}</div></div>
+  <div class="toolbar">
+    <label class="searchbox">${ico('search')}<input placeholder="Search client, project or number" value="${esc(UI.q)}" data-ui="q"></label>
+    <div class="chips">${chip('All', 'All')}${GROUPS.map(g => [g, S.projects.filter(p => g.s.includes(p.status)).length]).filter(x => x[1]).map(([g, n]) => chip('g:' + g.k, g.label, n)).join('')}${due ? chip('due', 'Payment due', due) : ''}</div>
   </div>
-  ${list.length ? `<div class="pgrid">${list.map(projectCard).join('')}</div>` : `<section class="card">${emptyState('No matching projects', 'Try another filter, or start a new project.', btn('+ New project', 'new-project', '', 'pri'))}</section>`}`;
+  ${!list.length ? `<section class="card">${emptyState('No matching projects', 'Try another filter, or start a new project.', btn('+ New project', 'new-project', '', 'pri'))}</section>`
+    : UI.pview === 'list' ? projectList(list) : `<div class="pgrid">${list.map(projectCard).join('')}</div>`}`;
+}
+
+/* status and target date can be changed right in the list */
+function projectList(list) {
+  return `<section class="card flush"><div class="tbl-wrap"><table class="list"><thead><tr><th>Project</th><th>Status</th><th>Work</th><th>Paid</th><th class="r">Total</th><th>Target date</th><th>Next payment</th></tr></thead><tbody>
+    ${list.map(p => { const m = money(p), c = clientOf(p), w = workPct(p), pc = pctOf(m.received, m.total), nd = nextDue(p, m), root = 'P:' + p.id; return `<tr>
+      <td><a class="cell-id" href="#/project/${p.id}">${avatar(c, 'sm')}<div><b>${esc(clientLabel(c) || p.title)}</b><span>${esc(p.title)} · ${esc(p.no)}</span></div></a></td>
+      <td>${sel(root, 'status', p.status, PROJECT_STATUSES, { rr: true, cls: 'pill-sel' })}</td>
+      <td style="min-width:130px"><span class="prow-m">${segBar(w, 16, 'xs')}<b>${w}%</b></span></td>
+      <td style="min-width:120px"><span class="prow-m"><span class="bar"><i style="width:${pc}%"></i></span><b>${m.unpriced ? '—' : pc + '%'}</b></span></td>
+      <td class="r"><b>${m.unpriced ? '—' : inr(m.total)}</b></td>
+      <td style="min-width:150px">${inp(root, 'targetDate', p.targetDate, { type: 'date', rrc: true })}</td>
+      <td class="sm"><div class="prow-n" style="align-items:flex-start">${nextShort(nd, m)}</div></td></tr>`; }).join('')}
+  </tbody></table></div></section>`;
 }
 
 function projectCard(p) {
-  const m = money(p), c = clientOf(p);
-  const pc = m.total ? Math.min(100, Math.round(m.received / m.total * 100)) : 0;
-  const nd = nextDue(p, m);
-  const lastU = [...p.updates].filter(u => u.date).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const rounds = Math.max(0, ...p.changes.map(x => num(x.round)));
-  const rating = p.reviews.length ? Math.round(p.reviews.reduce((s, r) => s + num(r.rating), 0) / p.reviews.length) : 0;
-  const step = FLOW.indexOf(p.status);
+  const m = money(p), c = clientOf(p), w = workPct(p), pc = pctOf(m.received, m.total), nd = nextDue(p, m);
   return `<div class="pc" data-href="#/project/${p.id}">
-    <div class="pc-top"><div><div class="pc-c">${esc(clientLabel(c))}</div><div class="mut sm">${esc(p.title)} · ${esc(p.no)}</div></div>${statusPill(p.status)}</div>
-    <div class="flowdots" title="${esc(p.status)}">${FLOW.map((s, i) => `<i class="${step >= 0 && i <= step ? 'on' : ''}" title="${esc(s)}"></i>`).join('')}</div>
-    <div class="pc-money"><div class="bar"><i style="width:${pc}%"></i></div>
-      <div class="sm">${m.unpriced ? '<b>Fee not fixed yet</b> <span class="mut">· no payment</span>' : `<b>${inr(m.received)}</b> <span class="mut">received of ${inr(m.total)}${m.hasTbd ? '+' : ''}</span>${m.balance > 0 ? ` · <b class="${m.overdue ? 'acc' : ''}">${inr(m.balance)} ${isCommitted(p) ? 'pending' : 'not started'}</b>` : ' · <b class="ok">paid in full</b>'}`}</div></div>
-    <div class="pc-meta sm">
-      ${nd ? `<span>Next: ${esc(nd.s.label)} ${stagePill(nd.a)}</span>` : ''}
-      <span>Changes ${p.changes.length}${rounds ? ` · round ${rounds}/${p.revisionsIncluded}` : ''}</span>
-      ${rating ? `<span class="stars">${stars(rating)}</span>` : ''}
-    </div>
-    ${lastU ? `<div class="pc-last sm"><span class="mut">${esc(fmtDate(lastU.date, 'short'))}</span> ${esc(lastU.title)}</div>` : ''}
-    <div class="pc-links">${linkChips(p) || '<span class="mut sm">No links yet</span>'}</div>
+    <div class="pc-top">${avatar(c)}<div><b>${esc(clientLabel(c) || p.title)}</b><span>${esc(p.title)} · ${esc(p.no)}</span></div>${statusPill(p.status)}</div>
+    <div class="pc-prog"><div class="lbl"><span>Work</span><b>${w}%</b></div>${segBar(w, 32, 'sm')}</div>
+    <div class="pc-prog"><div class="lbl"><span>Paid</span>${m.unpriced ? '<b>Fee not fixed</b>' : `<b>${inr(m.received)} <span class="mut">of ${inr(m.total)}${m.hasTbd ? '+' : ''}</span></b>`}</div><span class="bar"><i style="width:${pc}%"></i></span></div>
+    <div class="pc-foot"><span>${nd ? `Next: ${esc(nd.s.label)} ${stagePill(nd.a)}` : m.unpriced ? '<span class="mut">No payment yet</span>' : '<span class="ok"><b>Paid in full</b></span>'}</span><span class="links">${linkChips(p, 3)}</span></div>
   </div>`;
 }
 
@@ -161,16 +198,12 @@ function secOverview(p, m) {
   const pc = m.total ? Math.min(100, Math.round(m.received / m.total * 100)) : 0;
   const nd = nextDue(p, m);
   const daysSince = p.updates.length ? daysBetween([...p.updates].map(u => u.date).filter(Boolean).sort().pop(), todayISO()) : null;
+  const w = workPct(p), dl = p.deliverables.filter(d => d.name);
   return `<section class="card"><div class="card-h"><h3>Progress</h3>${daysSince != null ? `<span class="mut sm">Last update ${daysSince === 0 ? 'today' : daysSince + ' days ago'}</span>` : ''}</div>
-    <div class="flow-steps">${FLOW.map((s, i) => `<button class="fs ${i === step ? 'cur' : i < step ? 'done' : ''}" data-act="set-status" data-v="${esc(s)}"><i></i><span>${esc(s)}</span></button>`).join('')}</div>
+    <div class="flow-steps">${FLOW.map((s, i) => `<button class="fs ${i === step ? 'cur' : i < step ? 'done' : ''}" data-act="set-status" data-v="${esc(s)}" title="Set status to ${esc(s)}"><i></i><span>${esc(s)}</span></button>`).join('')}</div>
     ${step < 0 ? `<p class="sm">Current status: ${statusPill(p.status)}</p>` : ''}
-    <div class="kpis">
-      <div><span>Project total</span><b>${m.unpriced ? 'Not fixed' : inr(m.total)}${m.hasTbd && !m.unpriced ? '<span class="acc">+</span>' : ''}</b></div>
-      <div><span>Received</span><b class="ok" data-calc="received">${inr(m.received)}</b></div>
-      <div><span>${isCommitted(p) ? 'Pending' : 'Not started'}</span><b class="${m.overdue ? 'acc' : ''}" data-calc="balance">${inr(m.balance)}</b></div>
-      <div><span>Next payment</span><b class="sm">${nd ? `${inr(nd.a.left)} ${stagePill(nd.a)}` : m.unpriced ? '<span class="mut">Fee not fixed</span>' : '<span class="ok">All paid</span>'}</b></div>
-    </div>
-    <div class="bar big"><i style="width:${pc}%"></i></div>
+    <div class="work-line"><span>Work done</span>${segBar(w, 40)}<b>${w}%</b></div>
+    <p class="mut sm" style="margin:0">${dl.length ? `${dl.filter(d => d.done).length} of ${dl.length} deliverables ticked` : 'Based on the status — add deliverables under Quote &amp; price for a finer measure'}</p>
     <div class="frow">
       ${fld('Started', inp('p', 'startDate', p.startDate, { type: 'date' }))}
       ${fld('Target delivery', inp('p', 'targetDate', p.targetDate, { type: 'date' }))}
@@ -288,7 +321,7 @@ function vMoney() {
       const h = m.amount ? Math.max(3, (m.amount / max) * (H - 34)) : 0;
       const x = pad + i * bw + bw * 0.18, w = bw * 0.64;
       return `<g><title>${m.n} ${yr}: ${inr(m.amount)} from ${m.count} payment(s)${m.late != null ? `, avg ${m.late} days ${m.late >= 0 ? 'late' : 'early'}` : ''}</title>
-        ${h ? `<rect x="${x}" y="${H - h}" width="${w}" height="${h}" rx="4" class="${m.key === cm ? 'cur' : ''}"/>
+        ${h ? `<rect x="${x}" y="${H - h}" width="${w}" height="${h}" rx="6" class="${m.key === cm ? 'cur' : ''}"/>
         <text x="${x + w / 2}" y="${H - h - 7}" class="v">${m.amount >= 1000 ? '₹' + (m.amount / 1000).toFixed(m.amount % 1000 ? 1 : 0) + 'k' : inr(m.amount)}</text>` : ''}
         <text x="${x + w / 2}" y="${H + 17}" class="m">${m.n}</text>
         ${m.late != null ? `<text x="${x + w / 2}" y="${H + 35}" class="l ${m.late > 0 ? 'bad' : ''}">${m.late > 0 ? '+' + m.late + 'd' : 'on time'}</text>` : ''}</g>`;
@@ -296,7 +329,7 @@ function vMoney() {
   </svg>`;
 
   return `
-  <div class="page-h"><div><h1>Money</h1><p class="mut">What came in, what's pending, and how late payments arrive.</p></div>
+  <div class="page-h"><div><p class="eyebrow">What came in, what's pending, how late it arrives</p><h1>Money</h1></div>
     <div class="chips">${years.map(y => `<button class="chip ${y === yr ? 'on' : ''}" data-act="year" data-v="${y}">${y}</button>`).join('')}</div></div>
   <div class="stats six">
     <div class="stat"><span>Earned in ${yr}</span><b class="ok">${inr(yearTotal)}</b></div>
@@ -306,7 +339,15 @@ function vMoney() {
     <div class="stat"><span>Overdue</span><b class="${f.overdueTotal ? 'acc' : ''}">${inr(f.overdueTotal)}</b></div>
     <div class="stat"><span>Average delay</span><b>${avgLate == null ? '—' : avgLate > 0 ? avgLate + ' days' : 'on time'}</b><em class="mut">${avgLate == null ? 'set stage due dates' : 'after due date'}</em></div>
   </div>
-  <section class="card"><div class="card-h"><h3>Received per month · ${yr}</h3><span class="mut sm">${best.amount ? `Best month ${best.n} · ${inr(best.amount)}` : 'No payments this year yet'} · bottom row = average days late</span></div>${chart}</section>
+  <div class="dash">
+    <section class="card s8"><div class="card-h"><h3>Received per month · ${yr}</h3><span class="mut sm">${best.amount ? `Best month ${best.n} · ${inr(best.amount)}` : 'No payments this year yet'} · bottom row = average days late</span></div>${chart}</section>
+    <section class="card s4"><div class="card-h"><h3>Where the money is</h3></div>
+      ${(() => { const rec = S.projects.filter(p => p.status !== 'Cancelled').reduce((a, p) => a + money(p).received, 0);
+        const parts = [{ v: rec, cls: 'd-ink', label: 'Received' }, { v: f.overdueTotal, cls: 'd-red', label: 'Overdue' }, { v: f.pendingTotal - f.overdueTotal, cls: 'd-hl', label: 'Due later' }, { v: f.pipeline, cls: 'd-grey', label: 'Quoted, not started' }];
+        const tot = parts.reduce((a, x) => a + x.v, 0);
+        return tot ? `<div class="money-split" style="flex-direction:column;align-items:stretch">${'<div style="display:flex;justify-content:center">' + donut(parts, inr(tot), 'all projects') + '</div>'}${legend(parts)}</div>` : '<p class="mut sm">Nothing yet.</p>'; })()}
+    </section>
+  </div>
   <div class="grid2">
     <section class="card flush"><div class="card-h pad"><h3>Pending payments</h3><span class="mut sm">${inr(f.pendingTotal)} across ${new Set(f.pending.map(r => r.p.id)).size} projects</span></div>
       ${f.pending.length ? `<div class="tbl-wrap"><table class="list"><thead><tr><th>Client</th><th>Stage</th><th>Due</th><th class="r">Pending</th></tr></thead><tbody>
@@ -332,7 +373,7 @@ function vMoney() {
 /* ---------- actions ---------- */
 function trackerAction(act, a, p) {
   switch (act) {
-    case 'etab': UI.etab = a.dataset.v; rerenderView(); $('.editor') && ($('.editor').scrollTop = 0); return true;
+    case 'etab': UI.etab = a.dataset.v; rerenderView(); $('.editor') && ($('.editor').scrollTop = 0); $('#main').scrollTop = 0; return true;
     case 'set-status': p.status = a.dataset.v; p.updates.push({ id: uid('up'), date: todayISO(), kind: a.dataset.v === 'Delivered' || a.dataset.v === 'Dummy delivered' ? 'Delivered' : 'Milestone', title: `Status → ${a.dataset.v}`, note: '' });
       if (a.dataset.v === 'Delivered' && !p.deliveredDate) p.deliveredDate = todayISO();
       committed('p'); rerenderView(); return true;
@@ -341,7 +382,7 @@ function trackerAction(act, a, p) {
     case 'pay-add': {
       const m = money(p); const nd = nextDue(p, m);
       p.payments.push({ id: uid('pay'), date: todayISO(), amount: nd ? nd.a.left : 0, method: 'UPI', ref: '', note: '' });
-      autoStatusFromMoney(p); committed('p'); rerenderView();
+      autoStatusFromMoney(p); committed('p'); UI.etab = 'pay'; rerenderView();
       setTimeout(() => { const el = $(`[data-k="payments.${p.payments.length - 1}.amount"]`); el && (el.focus(), el.select()); }, 0); return true;
     }
     case 'update-add': p.updates.push({ id: uid('up'), date: todayISO(), kind: 'Milestone', title: '', note: '' }); committed('p'); rerenderView();

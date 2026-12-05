@@ -2,41 +2,79 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#161616">
-  <meta name="apple-mobile-web-app-title" content="Studio Desk">
+  <meta name="theme-color" content="#f0f0ee">
+  <meta name="apple-mobile-web-app-title" content="Four Fold">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="icon" href="icons/fourfold.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <title>Studio Desk</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=8">
-  <link rel="stylesheet" href="css/doc.css?v=8">
+  <title>Four Fold</title>
+  <style>
+    /* launch animation: one folded triangle opens into the Four Fold mark */
+    #splash { position: fixed; inset: 0; z-index: 100; background: #f3f3f1; display: grid; place-items: center; transition: opacity .45s ease, visibility .45s; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; cursor: pointer; }
+    #splash.out { opacity: 0; visibility: hidden; }
+    .ff-stage { display: flex; flex-direction: column; align-items: center; gap: 26px; perspective: 900px; animation: ff-in .5s cubic-bezier(.2,.7,.2,1) both; }
+    .ff-mark { position: relative; width: 112px; height: 137px; transform-style: preserve-3d; }
+    .ff-col, .ff-mark i { position: absolute; inset: 0; transform-style: preserve-3d; }
+    .ff-mark i { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .ff-tl { background: #2b2b2b; clip-path: polygon(50% 0, 0 72.7%, 50% 72.7%); }
+    .ff-tr { background: #605f5b; clip-path: polygon(50% 0, 100% 72.7%, 50% 72.7%); }
+    .ff-bl { background: #86867e; clip-path: polygon(0 72.7%, 50% 72.7%, 25.1% 100%); }
+    .ff-br { background: #b8b6ad; clip-path: polygon(50% 72.7%, 100% 72.7%, 74.9% 100%); }
+    .ff-r { transform-origin: 50% 50%; animation: ff-open .75s cubic-bezier(.65,0,.25,1) .45s both; }
+    .ff-bl, .ff-br { transform-origin: 50% 72.7%; animation: ff-flap .6s cubic-bezier(.6,0,.2,1) both; }
+    .ff-bl { animation-delay: 1.1s; }
+    .ff-br { animation-delay: 1.24s; }
+    .ff-line { position: absolute; left: -14px; right: -14px; bottom: -14px; height: 2px; border-radius: 2px; background: #333; transform: scaleX(0); animation: ff-line .5s cubic-bezier(.6,0,.2,1) 1.7s both; }
+    .ff-word { font-size: 25px; font-weight: 600; letter-spacing: .01em; color: #2b2b2b; animation: ff-word .55s ease 1.85s both; }
+    @keyframes ff-in { from { opacity: 0; transform: scale(.92); } }
+    @keyframes ff-open { from { transform: rotateY(-180deg); } }
+    @keyframes ff-flap { 0% { transform: rotateX(180deg); opacity: 0; } 49% { opacity: 0; } 50% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+    @keyframes ff-line { to { transform: scaleX(1); } }
+    @keyframes ff-word { from { opacity: 0; transform: translateY(6px); } }
+    @media (prefers-reduced-motion: reduce) { .ff-stage, .ff-r, .ff-bl, .ff-br, .ff-line, .ff-word { animation-duration: .01s !important; animation-delay: 0s !important; } }
+  </style>
+  <link rel="stylesheet" href="css/app.css?v=9">
+  <link rel="stylesheet" href="css/doc.css?v=9">
 </head>
 <body>
+  <div id="splash" aria-hidden="true">
+    <div class="ff-stage">
+      <div class="ff-mark">
+        <div class="ff-col"><i class="ff-tl"></i><i class="ff-bl"></i></div>
+        <div class="ff-col ff-r"><i class="ff-tr"></i><i class="ff-br"></i></div>
+        <b class="ff-line"></b>
+      </div>
+      <div class="ff-word">Four Fold</div>
+    </div>
+  </div>
+  <script>(function () {
+    var s = document.getElementById('splash'), quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function end() { if (!s.parentNode) return; s.classList.add('out'); setTimeout(function () { s.remove(); }, 500); }
+    setTimeout(end, quick ? 600 : 2700); s.addEventListener('click', end);
+  })();</script>
+
   <div id="app">
-    <aside class="side">
-      <div class="brand"><span class="brand-mark">SD</span><div><b>Studio Desk</b><small>quotes · bills · invoices</small></div></div>
-      <nav class="nav">
-        <a href="#/dashboard" data-nav="dashboard"><i>◧</i><span>Dashboard</span></a>
-        <a href="#/projects" data-nav="projects"><i>▤</i><span>Projects</span></a>
-        <a href="#/money" data-nav="money"><i>▥</i><span>Money</span></a>
-        <a href="#/messages" data-nav="messages"><i>✉</i><span>Messages</span></a>
-        <a href="#/clients" data-nav="clients"><i>◉</i><span>Clients</span></a>
-        <a href="#/hosting" data-nav="hosting"><i>◍</i><span>Domains &amp; hosting</span></a>
-        <a href="#/services" data-nav="services"><i>₹</i><span>Services &amp; rates</span></a>
-        <a href="#/profile" data-nav="profile"><i>◐</i><span>My profile</span></a>
-      </nav>
-      <button class="btn pri side-new" data-act="new-project">+ New project</button>
-      <button class="side-bk" id="bk-chip" data-act="bk-chip" hidden></button>
-      <button class="side-bk sync" id="sync-chip" data-act="sync-chip" hidden></button>
+    <nav class="rail" id="rail" aria-label="Sections"></nav>
+    <aside class="panel" id="panel">
+      <div id="panel-body"></div>
+      <div class="pn-foot">
+        <button class="side-bk" id="bk-chip" data-act="bk-chip" hidden></button>
+        <button class="side-bk sync" id="sync-chip" data-act="sync-chip" hidden></button>
+      </div>
     </aside>
-    <main id="main"></main>
+    <div class="scrim" data-act="panel-close"></div>
+    <div class="workarea">
+      <header class="mbar">
+        <button class="ib" data-act="panel-toggle" aria-label="Open menu"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <a class="mbar-brand" href="#/dashboard"><svg class="ff-svg" viewBox="0 0 311 381"><path d="M155.5 0 0 277h155.5z" fill="#2b2b2b"/><path d="M155.5 0 311 277H155.5z" fill="#605f5b"/><path d="M0 277h155.5L78 381z" fill="#86867e"/><path d="M155.5 277H311l-78 104z" fill="#b8b6ad"/></svg><b>Four Fold</b></a>
+        <button class="ib dark" data-act="new-project" aria-label="New project"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      </header>
+      <main id="main"></main>
+    </div>
   </div>
   <div id="modal-root"></div>
   <div id="toast"></div>
@@ -44,20 +82,21 @@
   <div id="pdf-root"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="js/native.js?v=8"></script>
-  <script src="js/config.js?v=8"></script>
-  <script src="js/defaults.js?v=8"></script>
+  <script src="js/native.js?v=9"></script>
+  <script src="js/config.js?v=9"></script>
+  <script src="js/defaults.js?v=9"></script>
   <!-- personal data: only loaded when opened from this computer -->
   <script>if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="private/my-data.js"><\/script>');</script>
-  <script src="js/core.js?v=8"></script>
-  <script src="js/docs.js?v=8"></script>
-  <script src="js/hosting.js?v=8"></script>
-  <script src="js/tracker.js?v=8"></script>
-  <script src="js/messages.js?v=8"></script>
-  <script src="js/backup.js?v=8"></script>
-  <script src="js/status.js?v=8"></script>
-  <script src="js/cloud.js?v=8"></script>
-  <script src="js/schedule.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/core.js?v=9"></script>
+  <script src="js/shell.js?v=9"></script>
+  <script src="js/docs.js?v=9"></script>
+  <script src="js/hosting.js?v=9"></script>
+  <script src="js/tracker.js?v=9"></script>
+  <script src="js/messages.js?v=9"></script>
+  <script src="js/backup.js?v=9"></script>
+  <script src="js/status.js?v=9"></script>
+  <script src="js/cloud.js?v=9"></script>
+  <script src="js/schedule.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>

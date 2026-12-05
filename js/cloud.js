@@ -62,7 +62,7 @@ function showGate(msg) {
   const title = { login: 'Sign in', join: 'Create your account', setup: 'Create your admin account' }[kind];
   const pass = (name, label, auto) => `<label class="fld"><span>${label}</span><input name="${name}" type="password" required minlength="${auto === 'current-password' ? 1 : 10}" autocomplete="${auto}"></label>`;
   root.innerHTML = `<form class="auth" id="auth-form" data-kind="${kind}" data-code="${esc(code)}">
-    <div class="auth-brand"><span class="brand-mark">SD</span><div><b>Studio Desk</b><small class="mut">quotes · bills · invoices</small></div></div>
+    <div class="auth-brand">${FF_MARK}<div><b>Four Fold</b><small class="mut">projects · quotes · bills</small></div></div>
     <h2>${title}</h2>
     <p class="mut sm" id="auth-intro">${kind === 'login' ? 'Use your name or email and your password.' : kind === 'setup' ? 'This is your owner login. Choose a password only you know.' : 'Checking your invite…'}</p>
     ${kind === 'login' ? `<label class="fld"><span>Name or email</span><input name="id" required autocomplete="username" autocapitalize="none"></label>${pass('password', 'Password', 'current-password')}`

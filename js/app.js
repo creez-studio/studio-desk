@@ -1,6 +1,6 @@
 /* Studio Desk — screens, forms and actions. */
 
-const UI = { view: 'dashboard', id: null, etab: 'track', year: null, tab: 'quote', billStage: null, filter: 'All', q: '', draft: null, rcPrices: false, assignClientTo: null };
+const UI = { view: 'dashboard', id: null, etab: 'overview', fold: {}, mtab: 'timers', pview: 'cards', year: null, tab: 'quote', billStage: null, filter: 'All', q: '', draft: null, rcPrices: false, assignClientTo: null };
 let S;
 
 /* ---------- form control helpers ---------- */
@@ -34,12 +34,12 @@ const cur = () => projectById(UI.id);
 function getRoot(name) {
   switch (name) {
     case 'p': return cur();
+    default: if (name && name.startsWith('P:')) return projectById(name.slice(2)); return null;
     case 'prof': return S.profile;
     case 'cat': return S.catalog;
     case 'lib': return S.hostingLibrary;
     case 'tpl': return S.templates;
     case 'draft': return UI.draft;
-    default: return null;
   }
 }
 
@@ -48,19 +48,25 @@ function route() {
   const h = location.hash.replace(/^#\/?/, '') || 'dashboard';
   const [view, id] = h.split('/');
   if (view === 'remind') { history.replaceState(null, '', '#/messages'); route(); if (id) openReminder(id); return; }
-  if (view !== UI.view || (id || null) !== UI.id) { UI.tab = 'quote'; UI.billStage = null; UI.etab = 'track'; }
-  if (UI.pending) { UI.tab = UI.pending.tab || 'quote'; UI.billStage = UI.pending.stage || null; if (UI.pending.etab) UI.etab = UI.pending.etab; UI.pending = null; }
+  if (view !== UI.view || (id || null) !== UI.id) { UI.tab = 'quote'; UI.billStage = null; UI.etab = 'overview'; }
+  if (UI.pending) {
+    UI.tab = UI.pending.tab || 'quote'; UI.billStage = UI.pending.stage || null;
+    UI.etab = UI.pending.etab || (UI.tab !== 'quote' ? 'files' : UI.etab);
+    UI.pending = null;
+  }
   UI.view = view; UI.id = id || null;
   render();
   $('#main').scrollTop = 0;
 }
 
 function render() {
-  $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === (UI.view === 'project' ? 'projects' : UI.view)));
-  const views = { dashboard: vDashboard, projects: vProjects, money: vMoney, project: vProject, clients: vClients, hosting: vHosting, services: vServices, profile: vProfile, messages: vMessages };
+  const navKey = { project: 'projects', client: 'clients' }[UI.view] || UI.view;
+  $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
+  const views = { dashboard: vDashboard, projects: vProjects, money: vMoney, project: vProject, clients: vClients, client: vClient, hosting: vHosting, services: vServices, profile: vProfile, messages: vMessages };
   const fn = views[UI.view] || vDashboard;
   $('#main').innerHTML = fn();
   $('#main').dataset.view = UI.view;
+  renderPanel();
   if (UI.view === 'project' || UI.view === 'services') renderPreview();
 }
 
@@ -85,57 +91,150 @@ function projectTable(list) {
       <td>${statusPill(p.status)}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 
-/* ---------- CLIENTS ---------- */
-function vClients() {
-  return `
-  <div class="page-h"><div><h1>Clients</h1><p class="mut">Client details print on every quotation, bill and invoice.</p></div>
-    <div class="acts">${btn('+ New client', 'new-client', '', 'pri')}</div></div>
-  ${S.clients.length ? `<div class="cgrid">${S.clients.map(c => {
-    const ps = S.projects.filter(p => p.clientId === c.id);
-    const tot = ps.reduce((a, p) => a + money(p).total, 0);
-    return `<div class="ccard">
-      <div class="ccard-top">${c.logo ? `<img class="av" src="${c.logo}" alt="">` : `<div class="av">${esc(initials(c.company || c.name))}</div>`}
-        <div><b>${esc(c.name || c.company)}</b><div class="mut sm">${esc([c.company, c.tagline].filter(Boolean).join(' · '))}</div></div></div>
-      <div class="sm ccard-lines">${[c.email, c.phone, c.instagram].filter(Boolean).map(esc).join('<br>') || '<span class="mut">No contact details</span>'}</div>
-      <div class="ccard-f"><span class="mut sm">${ps.length} project${ps.length === 1 ? '' : 's'} · ${inr(tot)}</span>
-        <div class="acts">${btn('Edit', 'edit-client', `data-id="${c.id}"`, 'sm')}${btn('+ Project', 'new-project', `data-client="${c.id}"`, 'sm pri')}</div></div>
-      ${ps.length ? `<div class="ccard-p">${ps.map(p => `<a href="#/project/${p.id}">${esc(p.no)} · ${esc(p.title)} ${statusPill(p.status)}</a>`).join('')}</div>` : ''}
-    </div>`; }).join('')}</div>`
-    : `<section class="card">${emptyState('No clients yet', 'Add a client, or create a project and add them there.', btn('+ New client', 'new-client', '', 'pri'))}</section>`}`;
+/* ---------- CLIENTS (folders) ---------- */
+function clientNumbers(c) {
+  const ps = S.projects.filter(p => p.clientId === c.id && p.status !== 'Cancelled');
+  const ms = ps.map(money);
+  const total = ms.reduce((a, m) => a + m.total, 0), received = ms.reduce((a, m) => a + m.received, 0);
+  return { ps, total, received, pending: Math.max(0, total - received), due: ps.some(hasOverdue) };
 }
 
-/* ---------- PROJECT EDITOR ---------- */
+function vClients() {
+  return `
+  <div class="page-h"><div><p class="eyebrow">${S.clients.length} client${S.clients.length === 1 ? '' : 's'}</p><h1>Clients</h1></div>
+    <div class="acts">${btn(ico('plus') + 'New client', 'new-client', '', 'pri')}</div></div>
+  <div class="fgrid">${S.clients.map(c => {
+    const n = clientNumbers(c), pct = pctOf(n.received, n.total);
+    return `<div class="folder ${n.due ? 'hot' : ''}" data-href="#/client/${c.id}">
+      <div class="fo-top">${avatar(c)}<button class="ib" data-act="edit-client" data-id="${c.id}" title="Edit client">${ico('edit')}</button></div>
+      <div class="fo-name"><b>${esc(c.company || c.name)}</b><span>${esc([c.company ? c.name : '', c.tagline].filter(Boolean).join(' · ') || 'Client')}</span></div>
+      <div class="fo-stats"><div><em>${n.ps.length}</em><span>project${n.ps.length === 1 ? '' : 's'}</span></div><div><em>${inr(n.total)}</em><span>total work</span></div></div>
+      <div class="fo-prog">${segBar(pct, 24, 'sm')}<span>${pct}%</span></div>
+    </div>`; }).join('')}
+    <button class="folder new" data-act="new-client">${ico('plus')}<span>New client</span></button>
+  </div>`;
+}
+
+function vClient() {
+  const c = S.clients.find(x => x.id === UI.id);
+  if (!c) return `<section class="card">${emptyState('Client not found', 'It may have been deleted.', '<a class="btn" href="#/clients">Back to clients</a>')}</section>`;
+  const n = clientNumbers(c), all = S.projects.filter(p => p.clientId === c.id).sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+  const contact = [c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`, c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`, c.phone2 && esc(c.phone2),
+    c.instagram && `<a href="${esc(/^https?:/.test(c.instagram) ? c.instagram : 'https://' + c.instagram.replace(/^@/, 'instagram.com/'))}" target="_blank" rel="noopener">Instagram ↗</a>`,
+    c.website && `<a href="${esc(/^https?:/.test(c.website) ? c.website : 'https://' + c.website)}" target="_blank" rel="noopener">${esc(c.website.replace(/^https?:\/\//, ''))} ↗</a>`].filter(Boolean);
+  const today = todayISO(), dates = [];
+  all.forEach(p => {
+    const m = money(p), t = p.title || p.no;
+    if (p.startDate) dates.push({ d: p.startDate, what: 'Work started', p: t, pid: p.id, st: '<span class="spill s-completed">Done</span>' });
+    p.stages.forEach((s, i) => { if (s.dueDate) dates.push({ d: s.dueDate, what: `${s.label} · ${inr(m.alloc[i].due)}`, p: t, pid: p.id, st: stagePill(m.alloc[i]) }); });
+    if (p.targetDate) dates.push({ d: p.targetDate, what: 'Delivery target', p: t, pid: p.id, st: p.deliveredDate ? '<span class="spill s-completed">Delivered</span>' : p.targetDate < today ? '<span class="spill s-late">Late</span>' : `<span class="spill">In ${daysBetween(today, p.targetDate)}d</span>` });
+  });
+  dates.sort((a, b) => a.d.localeCompare(b.d));
+  return `
+  <nav class="crumbs"><a href="#/clients">Clients</a>/<span>${esc(clientLabel(c))}</span></nav>
+  <section class="card cl-head">
+    ${avatar(c, 'xl')}
+    <div class="grow"><h1>${esc(c.company || c.name)}</h1><p class="mut">${esc([c.company ? c.name : '', c.tagline].filter(Boolean).join(' · '))}</p>
+      ${contact.length ? `<div class="cl-contacts">${contact.join('')}</div>` : ''}</div>
+    <div class="acts">${btn(ico('edit') + 'Edit details', 'edit-client', `data-id="${c.id}"`)}${btn(ico('plus') + 'New project', 'new-project', `data-client="${c.id}"`, 'pri')}</div>
+  </section>
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-h"><span>Projects</span>${ico('folder')}</div><b class="kpi-v">${n.ps.length}</b><p class="kpi-f">${n.ps.filter(p => groupOf(p.status).k === 'active').length} in progress</p></div>
+    <div class="kpi"><div class="kpi-h"><span>Total work</span>${ico('file')}</div><b class="kpi-v">${inr(n.total)}</b><p class="kpi-f">across all quotations</p></div>
+    <div class="kpi"><div class="kpi-h"><span>Collected</span>${ico('money')}</div><b class="kpi-v">${inr(n.received)}</b><div class="kpi-bar">${tickBar(pctOf(n.received, n.total))}<em>${pctOf(n.received, n.total)}%</em></div></div>
+    <div class="kpi dark"><div class="kpi-h"><span>Still to come</span>${ico('clock')}</div><b class="kpi-v">${inr(n.pending)}</b><p class="kpi-f">${n.due ? '<span class="tagc">Payment overdue</span>' : 'Nothing overdue'}</p></div>
+  </div>
+  <section class="card"><div class="card-h"><h3>Projects &amp; documents</h3><span class="mut sm">Hover a stack to spread the files · click one to open it</span></div>
+    ${all.length ? all.map(p => { const w = workPct(p), m = money(p); return `<div class="cp-row">
+      <a class="cp-info" href="#/project/${p.id}"><b>${esc(p.title || p.no)}</b><span class="sm mut">${esc(p.no)} · ${statusPill(p.status)}</span>
+        <span class="prow-m"><span class="mut">Work</span>${segBar(w, 22, 'xs')}<b>${w}%</b></span>
+        <span class="prow-m"><span class="mut">Paid</span><span class="bar"><i style="width:${pctOf(m.received, m.total)}%"></i></span><b>${pctOf(m.received, m.total)}%</b></span></a>
+      <div class="fan-wrap">${docFan(p)}</div></div>`; }).join('')
+    : emptyState('No projects yet', 'Start the first one for this client.', btn('+ New project', 'new-project', `data-client="${c.id}"`, 'pri'))}
+  </section>
+  <div class="cols">
+    <section class="card flush"><div class="card-h pad"><h3>Key dates</h3></div>
+      ${dates.length ? `<div class="tbl-wrap"><table class="list"><thead><tr><th>Date</th><th>What</th><th class="hide-sm">Project</th><th>State</th></tr></thead><tbody>
+      ${dates.map(r => `<tr data-href="#/project/${r.pid}"><td class="sm">${esc(fmtDate(r.d, 'short'))}</td><td>${esc(r.what)}</td><td class="sm mut hide-sm">${esc(r.p)}</td><td>${r.st}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="mut sm pad">Start, payment and delivery dates appear here.</p>'}
+    </section>
+    <section class="card"><div class="card-h"><h3>Notes</h3><span class="mut sm">Private · never printed</span></div>
+      ${c.notes ? `<p style="white-space:pre-wrap;margin:0">${esc(c.notes)}</p>` : '<p class="mut sm">No notes yet.</p>'}
+      ${c.address || c.gstin ? `<div class="sub-h">Billing</div><p class="sm" style="white-space:pre-wrap;margin:0">${esc([c.address, c.gstin && 'GSTIN ' + c.gstin].filter(Boolean).join('\n'))}</p>` : ''}
+    </section>
+  </div>`;
+}
+
+/* ---------- PROJECT ---------- */
+const PTABS = [['overview', 'Overview'], ['quote', 'Quote & price'], ['pay', 'Payments'], ['activity', 'Activity'], ['files', 'Documents']];
+
 function vProject() {
   const p = cur();
   if (!p) return `<section class="card">${emptyState('Project not found', 'It may have been deleted.', '<a class="btn" href="#/projects">Back to projects</a>')}</section>`;
-  const c = clientOf(p);
+  if (!PTABS.some(t => t[0] === UI.etab)) UI.etab = 'overview';
+  const c = clientOf(p), m = money(p), work = workPct(p), paid = pctOf(m.received, m.total);
+  const split = UI.etab === 'quote' || UI.etab === 'files';
+  const late = hasOverdue(p);
+  const counts = { pay: late ? '!' : '', activity: (p.messages || []).filter(x => msgState(p, x) === 'Waiting').length || '', files: projectDocs(p).length };
+  const body = {
+    overview: () => `<div class="cols"><div>${secOverview(p, m)}${secLinks(p)}
+        <section class="card"><div class="card-h"><h3>Private notes</h3><span class="mut sm">Never printed</span></div>${ta('p', 'privateNotes', p.privateNotes, { rows: 4, ph: 'What was agreed on calls, things to remember…' })}</section></div>
+      <div>${secMoneyMini(p, m)}${secClientCard(p, c)}${secStatusLink(p)}
+        <section class="card danger"><div class="card-h"><h3>Project</h3></div><div class="acts">${btn('Duplicate', 'dup-project', '', 'sm')}${btn('Delete project', 'del-project', '', 'sm warn')}</div></section></div></div>`,
+    quote: () => `${secClient(p, c)}${secScope(p)}${secPricing(p)}${secStages(p)}${fold('deliverables', secDeliverables(p), `${p.deliverables.length} items`)}${fold('hosting', secHosting(p), p.hosting.include ? 'On the quotation' : 'Not included')}${fold('doctext', secDocText(p), 'Notes, terms, invoice number')}`,
+    pay: () => `${secPayments(p, m)}${secChanges(p)}`,
+    activity: () => `<div class="cols"><div>${secMessages(p)}</div><div>${secUpdates(p)}${secReviews(p)}</div></div>`,
+    files: () => docsGallery(p)
+  }[UI.etab]();
   return `
   <div class="pj">
-    <div class="editor">
-      <div class="pj-top">
-        <a href="#/projects" class="back">← Projects</a>
-        ${inp('p', 'title', p.title, { cls: 'pj-title', ph: 'Project name' })}
-        <div class="pj-meta">
-          ${fld('Status', sel('p', 'status', p.status, PROJECT_STATUSES, { rr: true }))}
-          ${fld('Quotation no.', inp('p', 'no', p.no))}
-          ${fld('Date', inp('p', 'date', p.date, { type: 'date' }))}
-          ${fld('Valid (days)', inp('p', 'validDays', p.validDays, { num: true }))}
+    <header class="pj-head">
+      <nav class="crumbs"><a href="#/projects">Projects</a>/${p.clientId ? `<a href="#/client/${p.clientId}">${esc(clientLabel(c))}</a>/` : ''}<span>${esc(p.no)}</span></nav>
+      <div class="pj-row">
+        ${avatar(c)}
+        <div class="pj-tt">${inp('p', 'title', p.title, { cls: 'pj-title', ph: 'Project name' })}
+          <div class="pj-sub">${sel('p', 'status', p.status, PROJECT_STATUSES, { rr: true, cls: 'pill-sel' })}${p.clientId ? `<a href="#/client/${p.clientId}">${esc(clientLabel(c))}</a>` : '<span>No client yet</span>'}${late ? '<span class="spill s-late">Payment overdue</span>' : ''}</div></div>
+        <div class="pj-prog">
+          <div><span>Work</span>${segBar(work, 22, 'sm')}<b>${work}%</b></div>
+          <div><span>Paid</span>${segBar(paid, 22, 'sm ok')}<b>${m.unpriced ? '—' : paid + '%'}</b></div>
         </div>
+        <div class="acts">${split ? '' : btn(ico('send') + 'Send message', 'msg-open', `data-pid="${p.id}"`)}</div>
       </div>
-      <div class="etabs"><button class="${UI.etab === 'track' ? 'on' : ''}" data-act="etab" data-v="track">Tracking &amp; payments</button><button class="${UI.etab === 'quote' ? 'on' : ''}" data-act="etab" data-v="quote">Quote &amp; billing</button></div>
-      ${UI.etab === 'track' ? trackSections(p) : `
-      ${secClient(p, c)}
-      ${secScope(p)}
-      ${secPricing(p)}
-      ${secStages(p)}
-      ${secDeliverables(p)}
-      ${secHosting(p)}
-      ${secDocText(p)}`}
-      <section class="card danger"><div class="card-h"><h3>Project</h3></div>
-        <div class="acts">${btn('Duplicate project', 'dup-project')}${btn('Delete project', 'del-project', '', 'warn')}</div></section>
+      <nav class="ptabs">${PTABS.map(([k, l]) => `<button class="${UI.etab === k ? 'on' : ''}" data-act="etab" data-v="${k}">${l}${counts[k] ? `<em class="${counts[k] === '!' ? 'hot' : ''}">${counts[k]}</em>` : ''}</button>`).join('')}</nav>
+    </header>
+    <div class="pj-body ${split ? 'split' : 'full'}">
+      <div class="editor">${body}</div>
+      ${split ? previewPane(p) : ''}
     </div>
-    ${previewPane(p)}
   </div>`;
+}
+
+function secMoneyMini(p, m) {
+  const nd = nextDue(p, m);
+  const pend = isCommitted(p) ? Math.max(0, m.balance) : 0, open = isCommitted(p) ? 0 : Math.max(0, m.balance);
+  return `<section class="card"><div class="card-h"><h3>Money</h3>${btn(ico('plus') + 'Record payment', 'pay-add', '', 'sm')}</div>
+    ${m.unpriced ? '<p class="mut sm">The fee is not fixed yet. Set prices under <a href="#" data-act="etab" data-v="quote">Quote &amp; price</a>.</p>' : `<div class="mini-money">
+      ${donut([{ v: m.received, cls: 'd-ink' }, { v: pend, cls: m.overdue ? 'd-red' : 'd-hl' }, { v: open, cls: 'd-grey' }], pctOf(m.received, m.total) + '%', 'paid')}
+      <div class="mm-rows">
+        <div><span>Project total</span><b>${inr(m.total)}${m.hasTbd ? '<span class="acc">+</span>' : ''}</b></div>
+        <div><span>Received</span><b class="ok" data-calc="received">${inr(m.received)}</b></div>
+        <div><span>${isCommitted(p) ? 'Pending' : 'Not started'}</span><b class="${m.overdue ? 'acc' : ''}" data-calc="balance">${inr(m.balance)}</b></div>
+      </div></div>
+    <div class="mm-next">${nd ? `<span>Next: <b>${esc(nd.s.label)}</b> · ${inr(nd.a.left)}</span>${stagePill(nd.a)}` : '<span class="ok"><b>All paid</b></span>'}</div>`}
+  </section>`;
+}
+
+function secClientCard(p, c) {
+  if (!p.clientId) return `<section class="card"><div class="card-h"><h3>Client</h3></div><p class="mut sm">No client chosen.</p>${btn('Choose client', 'etab', 'data-v="quote"', 'sm')}</section>`;
+  return `<section class="card"><div class="card-h"><h3>Client</h3><div class="acts">${btn('Edit', 'edit-client', `data-id="${p.clientId}"`, 'sm ghost')}<a class="btn sm ghost" href="#/client/${p.clientId}">Open ${ico('arrow')}</a></div></div>
+    <div class="cl-mini">${avatar(c)}<div>${[`<b>${esc(c.company || c.name)}</b>`, c.company && c.name ? esc(c.name) : '', esc(c.email || ''), esc([c.phone, c.phone2].filter(Boolean).join(' · '))].filter(Boolean).join('<br>')}</div></div></section>`;
+}
+
+function docsGallery(p) {
+  const curTab = UI.tab === 'bill' ? `bill:${UI.billStage}` : UI.tab;
+  return `<section class="card"><div class="card-h"><h3>Documents</h3><span class="mut sm">Click a file to preview it on the right</span></div>
+    <div class="dgal">${projectDocs(p).map(d => docCard(p, d, d.tab === curTab)).join('')}</div>
+    <p class="mut sm" style="margin:14px 0 0">Use <b>Send</b> or <b>Save PDF</b> above the preview. In the print dialog choose <b>Save as PDF</b>, paper <b>A4</b>, margins <b>None</b>, and turn on <b>Background graphics</b>.</p></section>`;
 }
 
 function previewPane(p) {
@@ -147,14 +246,14 @@ function previewPane(p) {
       <div class="acts"><button class="btn" data-act="msg-from-tab">Send</button><button class="btn pri" data-act="print">Save PDF</button></div>
     </div>
     <div class="pv-scroll" id="pv-scroll"><div class="pv-sizer" id="pv-sizer"><div class="pv-pages" id="pv-pages"></div></div></div>
-    <div class="pv-hint mut sm">In the print dialog choose <b>Save as PDF</b>, paper <b>A4</b>, margins <b>None</b>, and turn on <b>Background graphics</b>.</div>
   </aside>`;
 }
 
 function secClient(p, c) {
-  return `<section class="card"><div class="card-h"><h3>Client</h3>
+  return `<section class="card"><div class="card-h"><h3>Client &amp; quotation</h3>
       <div class="acts">${p.clientId ? btn('Edit client', 'edit-client', `data-id="${p.clientId}"`, 'sm') : ''}${btn('+ New client', 'new-client', 'data-assign="1"', 'sm')}</div></div>
-    ${sel('p', 'clientId', p.clientId, [['', '— choose client —'], ...S.clients.map(x => [x.id, `${clientLabel(x)}${x.name && x.company ? ' — ' + x.name : ''}`])], { rr: true })}
+    <div class="pj-meta">${fld('Quotation no.', inp('p', 'no', p.no))}${fld('Date', inp('p', 'date', p.date, { type: 'date' }))}${fld('Valid (days)', inp('p', 'validDays', p.validDays, { num: true }))}</div>
+    ${fld('Client', sel('p', 'clientId', p.clientId, [['', '— choose client —'], ...S.clients.map(x => [x.id, `${clientLabel(x)}${x.name && x.company ? ' — ' + x.name : ''}`])], { rr: true }))}
     ${p.clientId ? `<div class="client-mini">${c.logo ? `<img class="av" src="${c.logo}" alt="">` : `<div class="av">${esc(initials(c.company || c.name))}</div>`}
       <div class="sm">${[c.name, [c.company, c.tagline].filter(Boolean).join(' · '), c.email, [c.phone, c.phone2].filter(Boolean).join(' · '), c.instagram].filter(Boolean).map(esc).join('<br>')}</div></div>` : ''}
     ${window.SD_API ? chk('p', 'shared', p.shared !== false, 'Show this project in the client’s own login') : ''}
@@ -237,7 +336,7 @@ function secStages(p) {
         </div>
       </div>`).join('')}</div>
     <div class="stage-f"><span>Split <b data-calc="pctsum"></b> <em data-calc="pctwarn" class="warn"></em></span><span>Received <b data-calc="received"></b></span><span>Balance <b data-calc="balance"></b></span></div>
-    <div class="acts">${btn('+ Add stage', 'stage-add', '', 'sm')}<span class="mut sm">Record money received under <a href="#" data-act="etab" data-v="track">Tracking &amp; payments</a>.</span></div>
+    <div class="acts">${btn('+ Add stage', 'stage-add', '', 'sm')}<span class="mut sm">Record money received under <a href="#" data-act="etab" data-v="pay">Payments</a>.</span></div>
   </section>`;
 }
 
@@ -409,7 +508,7 @@ function vServices() {
 function vProfile() {
   const pr = S.profile;
   return `
-  <div class="page-h"><div><h1>My profile</h1><p class="mut">Fixed details printed on every document.</p></div></div>
+  <div class="page-h"><div><p class="eyebrow">Printed on every document</p><h1>Profile &amp; settings</h1></div></div>
   <div class="grid2">
     <section class="card"><div class="card-h"><h3>You</h3></div>
       <div class="logo-up">${pr.logo ? `<img src="${pr.logo}" alt="">` : '<div class="av big">' + esc(initials(pr.studio || pr.name)) + '</div>'}
@@ -568,7 +667,7 @@ function updateCalcs() {
 /* ---------- change handling ---------- */
 function committed(rootName) {
   if (rootName === 'draft') return;
-  if (rootName === 'p') { const p = cur(); if (p) p.updated = todayISO(); }
+  if (rootName === 'p' || rootName.startsWith('P:')) { const p = getRoot(rootName); if (p) p.updated = todayISO(); }
   if (rootName === 'prof') document.documentElement.style.setProperty('--acc', S.profile.accent);
   Store.save();
   updateCalcs();
@@ -615,6 +714,10 @@ function fieldHooks(rootName, root, k, v) {
     if (k === 'subject') root.subjectEdited = true;
     if (k === 'templateId') applyTemplate(root);
     if (k === 'stageId') root.due = dueFor(projectById(root.pid), tplById(root.templateId), v);
+  }
+  if ((rootName === 'p' || rootName.startsWith('P:')) && k === 'status') {
+    root.updates.push({ id: uid('up'), date: todayISO(), kind: /Delivered/.test(v) ? 'Delivered' : 'Milestone', title: `Status → ${v}`, note: '' });
+    if (v === 'Delivered' && !root.deliveredDate) root.deliveredDate = todayISO();
   }
   if (rootName !== 'p') return;
   const p = root;
@@ -828,7 +931,10 @@ function onClick(e) {
     case 'tab': {
       const t = a.dataset.tab;
       if (t.startsWith('bill:')) { UI.tab = 'bill'; UI.billStage = t.slice(5); } else { UI.tab = t; UI.billStage = null; }
+      if (!$('#pv-pages')) { UI.etab = 'files'; rerenderView(); break; }
       $$('.preview .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+      $$('.dcard').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+      renderPanel();
       renderPreview();
       if (window.innerWidth < 1100) $('.preview')?.scrollIntoView({ behavior: 'smooth' });
       break;
@@ -852,7 +958,7 @@ function onClick(e) {
     }
     case 'del-project': if (!confirm(`Delete ${p.no} — ${p.title}? This cannot be undone.`)) return; S.projects = S.projects.filter(x => x.id !== p.id); Store.save(true); location.hash = '#/projects'; toast('Project deleted'); break;
     case 'backup-export': downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), backupName()); break;
-    default: if (trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
+    default: if (shellAction(act, a) || trackerAction(act, a, p) || statusAction(act, a, p) || scheduleAction(act, a, p) || messageAction(act, a, p) || backupAction(act) || cloudAction(act, a)) return; break;
     case 'reset-all': if (!confirm('Erase all clients, projects and settings and start again? If you are signed in, your online copy is erased too. Export a backup first.')) return; Store.replace(seedData()); S = Store.data; location.hash = '#/dashboard'; rerenderView(); toast('Reset done'); break;
   }
 }
@@ -865,6 +971,7 @@ function boot() {
   if (mode === 'client') { if (/^#\/(join|setup)\//.test(location.hash)) return showGate(); bootPortal(); return; }
   S = Store.load();
   document.documentElement.style.setProperty('--acc', S.profile.accent);
+  initShell();
   document.addEventListener('input', onField);
   document.addEventListener('change', onField);
   document.addEventListener('click', onClick);

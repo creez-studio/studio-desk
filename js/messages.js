@@ -415,27 +415,34 @@ function vMessages() {
   const rows = timerRows();
   const all = S.projects.flatMap(p => p.messages.map(x => ({ p, x }))).sort((a, b) => b.x.at.localeCompare(a.x.at));
   const late = rows.filter(r => cdState(r.due).late).length;
+  const sched = typeof scheduledAll === 'function' ? scheduledAll().length : 0;
+  const tabs = [['timers', 'Follow-ups', rows.length], ['scheduled', 'Scheduled', sched], ['sent', 'Sent', all.length], ['templates', 'Templates', S.templates.length]];
+  if (!tabs.some(t => t[0] === UI.mtab)) UI.mtab = 'timers';
+  const body = {
+    timers: () => `<section class="card"><div class="card-h"><h3>Follow-ups</h3><span class="mut sm">Waiting on clients, and your own deadlines</span></div>
+      ${rows.length ? `<div class="tms">${rows.map(timerRowHtml).join('')}</div>` : '<p class="mut sm">No running timers. Send a bill or set a date on a project to start one.</p>'}</section>`,
+    scheduled: () => secScheduled() || '<section class="card"><p class="mut sm">Nothing scheduled. Choose <b>Send later</b> when you send a message.</p></section>',
+    sent: () => `<section class="card"><div class="card-h"><h3>Sent messages</h3></div>
+      ${all.length ? `<div class="msgs">${all.map(r => msgRowHtml(r.p, r.x, true)).join('')}</div>` : '<p class="mut sm">Open a project and click <b>Send</b>.</p>'}</section>`,
+    templates: () => `<section class="card"><div class="card-h"><h3>Message templates</h3><div class="acts">${btn('+ New template', 'tpl-add', '', 'sm')}${btn('Restore defaults', 'tpl-reset', '', 'sm ghost')}</div></div>
+      <p class="mut sm">Words in braces are filled in for each client: ${MSG_FIELDS.map(f => `<code>{${f}}</code>`).join(' ')}. A line like <code>UPI: {upi}</code> is left out when it has no value.</p>
+      <div class="tpls">${S.templates.map((t, i) => `<details class="tpl"><summary><b>${esc(t.name)}</b> <span class="mut sm">${esc((MSG_DOCS.find(x => x[0] === t.doc) || MSG_DOCS[0])[1])}${t.wait ? ` · waits for ${t.wait} · ${num(t.dueDays)} days` : ''}</span></summary>
+        <div class="frow">${fld('Name', inp('tpl', `${i}.name`, t.name), 'grow')}${fld('Attach file', sel('tpl', `${i}.doc`, t.doc, MSG_DOCS))}${fld('Links', sel('tpl', `${i}.links`, t.links, MSG_LINKS))}</div>
+        <div class="frow">${fld('Then wait for', sel('tpl', `${i}.wait`, t.wait, MSG_WAIT))}${fld('Days to reply / pay', inp('tpl', `${i}.dueDays`, t.dueDays, { num: true, min: 0 }))}${fld('Email subject', inp('tpl', `${i}.subject`, t.subject), 'grow')}</div>
+        ${fld('Message', ta('tpl', `${i}.text`, t.text, { rows: 10 }))}
+        <div class="acts">${btn('Delete template', 'tpl-del', `data-i="${i}"`, 'sm ghost warn')}</div></details>`).join('')}</div>
+    </section>`
+  }[UI.mtab]();
   return `
-  <div class="page-h"><div><h1>Messages</h1><p class="mut">Bills, reminders and deliveries on WhatsApp or email, with a timer for each.</p></div></div>
-  <div class="stats">
-    <div class="stat"><span>Running timers</span><b>${rows.length}</b></div>
-    <div class="stat"><span>Overdue</span><b class="${late ? 'acc' : ''}">${late}</b></div>
-    <div class="stat"><span>Messages sent</span><b>${all.length}</b></div>
-    <div class="stat"><span>This month</span><b>${all.filter(r => r.x.at.startsWith(todayISO().slice(0, 7))).length}</b></div>
+  <div class="page-h"><div><p class="eyebrow">Bills, reminders and deliveries on WhatsApp or email</p><h1>Messages</h1></div></div>
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-h"><span>Running timers</span>${ico('clock')}</div><b class="kpi-v">${rows.length}</b></div>
+    <div class="kpi ${late ? 'dark' : ''}"><div class="kpi-h"><span>Overdue</span>${ico('alert')}</div><b class="kpi-v">${late}</b></div>
+    <div class="kpi"><div class="kpi-h"><span>Messages sent</span>${ico('send')}</div><b class="kpi-v">${all.length}</b></div>
+    <div class="kpi"><div class="kpi-h"><span>This month</span>${ico('chat')}</div><b class="kpi-v">${all.filter(r => r.x.at.startsWith(todayISO().slice(0, 7))).length}</b></div>
   </div>
-  ${secScheduled()}
-  <section class="card"><div class="card-h"><h3>Timers</h3><span class="mut sm">Waiting on clients, and your own deadlines</span></div>
-    ${rows.length ? `<div class="tms">${rows.map(timerRowHtml).join('')}</div>` : '<p class="mut sm">No running timers. Send a bill or set a date on a project to start one.</p>'}</section>
-  <section class="card"><div class="card-h"><h3>Sent messages</h3></div>
-    ${all.length ? `<div class="msgs">${all.map(r => msgRowHtml(r.p, r.x, true)).join('')}</div>` : '<p class="mut sm">Open a project and click <b>Send message</b>.</p>'}</section>
-  <section class="card"><div class="card-h"><h3>Message templates</h3>${btn('+ New template', 'tpl-add', '', 'sm')}${btn('Restore defaults', 'tpl-reset', '', 'sm ghost')}</div>
-    <p class="mut sm">Words in braces are filled in for each client: ${MSG_FIELDS.map(f => `<code>{${f}}</code>`).join(' ')}. A line like <code>UPI: {upi}</code> is left out when it has no value.</p>
-    <div class="tpls">${S.templates.map((t, i) => `<details class="tpl"><summary><b>${esc(t.name)}</b> <span class="mut sm">${esc((MSG_DOCS.find(x => x[0] === t.doc) || MSG_DOCS[0])[1])}${t.wait ? ` · waits for ${t.wait} · ${num(t.dueDays)} days` : ''}</span></summary>
-      <div class="frow">${fld('Name', inp('tpl', `${i}.name`, t.name), 'grow')}${fld('Attach file', sel('tpl', `${i}.doc`, t.doc, MSG_DOCS))}${fld('Links', sel('tpl', `${i}.links`, t.links, MSG_LINKS))}</div>
-      <div class="frow">${fld('Then wait for', sel('tpl', `${i}.wait`, t.wait, MSG_WAIT))}${fld('Days to reply / pay', inp('tpl', `${i}.dueDays`, t.dueDays, { num: true, min: 0 }))}${fld('Email subject', inp('tpl', `${i}.subject`, t.subject), 'grow')}</div>
-      ${fld('Message', ta('tpl', `${i}.text`, t.text, { rows: 10 }))}
-      <div class="acts">${btn('Delete template', 'tpl-del', `data-i="${i}"`, 'sm ghost warn')}</div></details>`).join('')}</div>
-  </section>`;
+  <nav class="ptabs subtabs">${tabs.map(([k, l, n]) => `<button class="${UI.mtab === k ? 'on' : ''}" data-act="mtab" data-v="${k}">${l}${n ? `<em>${n}</em>` : ''}</button>`).join('')}</nav>
+  ${body}`;
 }
 
 /* ---------- actions ---------- */
