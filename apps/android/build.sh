@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/Studio-Desk.apk with the Android SDK that Android Studio installed (no Gradle needed).
+# Builds dist/Four-Fold.apk with the Android SDK that Android Studio installed (no Gradle needed).
 # The signing key lives in studio-desk/private/ (never uploaded). Keep it: updates must be signed with the same key.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -24,7 +24,7 @@ fi
 "$BT/d8" --release --min-api 29 --lib "$JAR" --output "$B" $(find "$B/classes" -name '*.class')
 (cd "$B" && zip -q -j base.apk classes.dex)
 "$BT/zipalign" -f -p 4 "$B/base.apk" "$B/aligned.apk"
-"$BT/apksigner" sign --ks "$KS" --ks-key-alias studiodesk --ks-pass "file:$KSPASS" --out "$OUT/Studio-Desk.apk" "$B/aligned.apk"
-"$BT/apksigner" verify "$OUT/Studio-Desk.apk"
-rm -rf "$B" "$OUT/Studio-Desk.apk.idsig"
-echo "Built: $OUT/Studio-Desk.apk"
+"$BT/apksigner" sign --ks "$KS" --ks-key-alias studiodesk --ks-pass "file:$KSPASS" --out "$OUT/Four-Fold.apk" "$B/aligned.apk"
+"$BT/apksigner" verify "$OUT/Four-Fold.apk"
+rm -rf "$B" "$OUT/Four-Fold.apk.idsig"
+echo "Built: $OUT/Four-Fold.apk"

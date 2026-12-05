@@ -1,4 +1,4 @@
-// Studio Desk for Mac — a native window around the Studio Desk website.
+// Four Fold for Mac — a native window around the Four Fold website.
 // Your projects stay in sync with the phone and browser through your sign-in.
 // Files the site saves (PDFs, backups) go to Downloads; printing uses the Mac print dialog.
 // WhatsApp links open the WhatsApp app directly, and WhatsApp messages set for later arrive as notifications.
@@ -8,7 +8,7 @@ import UserNotifications
 
 let homeURL = URL(string: UserDefaults.standard.string(forKey: "StartURL") ?? "https://creez-studio.github.io/studio-desk/")!
 
-/* Pages of Studio Desk itself open in the app; everything else (WhatsApp, Gmail, client sites) opens in the browser. */
+/* Pages of Four Fold itself open in the app; everything else (WhatsApp, Gmail, client sites) opens in the browser. */
 func isApp(_ url: URL) -> Bool {
   guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host == homeURL.host, url.port == homeURL.port else { return false }
   return url.path.hasPrefix(homeURL.path) || url.path + "/" == homeURL.path
@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     if #available(macOS 13.3, *) { web.isInspectable = true }
 
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    window.title = "Studio Desk"
+    window.title = "Four Fold"
     window.minSize = NSSize(width: 420, height: 480)
     window.contentView = web
     window.delegate = self
@@ -101,12 +101,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       items.forEach { m.addItem($0) }
       top.submenu = m; main.addItem(top)
     }
-    menu("Studio Desk", [
-      item("About Studio Desk", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
-      item("Hide Studio Desk", #selector(NSApplication.hide(_:)), "h"),
+    menu("Four Fold", [
+      item("About Four Fold", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
+      item("Hide Four Fold", #selector(NSApplication.hide(_:)), "h"),
       item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
       item("Show All", #selector(NSApplication.unhideAllApplications(_:))), .separator(),
-      item("Quit Studio Desk", #selector(NSApplication.terminate(_:)), "q")])
+      item("Quit Four Fold", #selector(NSApplication.terminate(_:)), "q")])
     menu("Edit", [
       item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
       item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"),
@@ -122,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
       item("Back", #selector(goBack), "[", target: self),
       item("Forward", #selector(goForward), "]", target: self)])
     let win = [item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:))),
-               .separator(), item("Studio Desk", #selector(showWindow), "0", [.command, .option], target: self)]
+               .separator(), item("Four Fold", #selector(showWindow), "0", [.command, .option], target: self)]
     menu("Window", win)
     NSApp.mainMenu = main
     NSApp.windowsMenu = main.items.last?.submenu
@@ -156,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     if e.code == NSURLErrorCancelled || e.domain == "WebKitErrorDomain" { return }
     w.loadHTMLString("""
       <body style="font:15px -apple-system;background:#f4f3f0;color:#1c1c1c;display:grid;place-items:center;height:90vh;text-align:center">
-      <div><h2>No internet connection</h2><p style="color:#85837e">Studio Desk needs the internet to load and sync your projects.</p>
+      <div><h2>No internet connection</h2><p style="color:#85837e">Four Fold needs the internet to load and sync your projects.</p>
       <p><a href="\(homeURL.absoluteString)" style="background:#1c1c1c;color:#fff;padding:10px 18px;border-radius:9px;text-decoration:none">Try again</a></p></div></body>
       """, baseURL: nil)
   }
@@ -204,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     switch type {
     case "save":
       guard let data = Data(base64Encoded: b["data"] as? String ?? "") else { return }
-      let url = uniqueDownload(b["name"] as? String ?? "Studio Desk file")
+      let url = uniqueDownload(b["name"] as? String ?? "Four Fold file")
       do {
         try data.write(to: url)
         if url.pathExtension.lowercased() == "pdf" { NSWorkspace.shared.open(url) }   // PDFs open in Preview; backups just save
@@ -238,7 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let text = b["text"] as? String ?? "", phone = (b["phone"] as? String ?? "").filter { $0.isNumber }
     var file: URL?
     if let data = Data(base64Encoded: b["data"] as? String ?? ""), !data.isEmpty {
-      let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Studio Desk", isDirectory: true)
+      let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Four Fold", isDirectory: true)
       try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
       var name = (b["name"] as? String ?? "document.pdf").replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
       if name.isEmpty || name.hasPrefix(".") { name = "document.pdf" }
@@ -276,7 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let date = Date(timeIntervalSince1970: ms / 1000)
         guard date > now else { continue }
         let c = UNMutableNotificationContent()
-        c.title = it["title"] as? String ?? "Studio Desk"
+        c.title = it["title"] as? String ?? "Four Fold"
         c.body = it["body"] as? String ?? ""
         c.sound = .default
         c.userInfo = ["id": id]
@@ -312,7 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
   func uniqueDownload(_ raw: String) -> URL {
     let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
     var name = raw.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-    if name.isEmpty || name.hasPrefix(".") { name = "Studio Desk file" + name }
+    if name.isEmpty || name.hasPrefix(".") { name = "Four Fold file" + name }
     let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
     var url = dir.appendingPathComponent(name), n = 2
     while FileManager.default.fileExists(atPath: url.path) {

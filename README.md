@@ -38,10 +38,10 @@ Quotations, bills, invoices and domain/hosting sheets for web-design clients, in
 
 ## Apps (Mac, Android, Windows)
 The apps open the same online Studio Desk in their own window, so every website update reaches them without reinstalling. Sign in once; projects sync with every device.
-- **Mac:** `apps/mac/build.sh` → `dist/Studio Desk.dmg`. Open it and drag Studio Desk to Applications. PDFs and backups save to Downloads; Print opens the Mac print dialog (PDF → Save as PDF).
-- **Android:** `VERSION_CODE=2 VERSION_NAME=1.1 apps/android/build.sh` → `dist/Studio-Desk.apk` (Android 10 or later; raise the numbers for each new build). Files save to Downloads/Studio Desk; *Share PDF + text* opens the phone's share sheet. The signing key is in `private/`: keep it, because updates must use the same key.
-- **Windows:** built by GitHub Actions (*Build Windows app*) → `StudioDesk.exe`. Needs Windows 10 or 11.
-- Without the apps, the site can also be installed from the browser: Chrome/Edge → *Install Studio Desk*, iPhone Safari → Share → *Add to Home Screen*.
+- **Mac:** `apps/mac/build.sh` → `dist/Four Fold.dmg`. Open it and drag Four Fold to Applications (then delete the old Studio Desk app; your sign-in carries over). PDFs and backups save to Downloads; Print opens the Mac print dialog (PDF → Save as PDF).
+- **Android:** `VERSION_CODE=3 VERSION_NAME=1.2 apps/android/build.sh` → `dist/Four-Fold.apk` (Android 10 or later; raise the numbers for each new build). Files save to Downloads/Four Fold; *Share PDF + text* opens the phone's share sheet. The signing key is in `private/`: keep it, because updates must use the same key.
+- **Windows:** built by GitHub Actions (*Build Windows app*) → artifact *Four-Fold-Windows* (`StudioDesk.exe`, shown as Four Fold). Needs Windows 10 or 11.
+- Without the apps, the site can also be installed from the browser: Chrome/Edge → *Install Four Fold*, iPhone Safari → Share → *Add to Home Screen*.
 
 ## Every new client
 1. **+ New project**: add or pick the client, tick a package and extra work, choose the payment split.

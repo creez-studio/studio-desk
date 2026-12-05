@@ -1,4 +1,4 @@
-// Studio Desk for Windows: the Studio Desk website in its own window (Microsoft Edge WebView2, built into Windows 10 and 11).
+// Four Fold for Windows: the Four Fold website in its own window (Microsoft Edge WebView2, built into Windows 10 and 11).
 // Downloads go to the Downloads folder, Print uses the Windows print dialog, outside links open in your browser,
 // and WhatsApp links open the WhatsApp app directly.
 using System;
@@ -26,13 +26,13 @@ class MainForm : Form
 {
     const string Home = "https://creez-studio.github.io/studio-desk/";
     const string Offline = "<body style=\"font:15px Segoe UI;background:#f4f3f0;color:#1c1c1c;display:grid;place-items:center;height:90vh;text-align:center\"><div>"
-        + "<h2>No internet connection</h2><p style=\"color:#85837e\">Studio Desk needs the internet to load and sync your projects.</p>"
+        + "<h2>No internet connection</h2><p style=\"color:#85837e\">Four Fold needs the internet to load and sync your projects.</p>"
         + "<p><a href=\"" + Home + "\" style=\"background:#1c1c1c;color:#fff;padding:10px 18px;border-radius:9px;text-decoration:none\">Try again</a></p></div></body>";
-    readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(244, 243, 240) };
+    readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(240, 240, 238) };
 
     public MainForm()
     {
-        Text = "Studio Desk";
+        Text = "Four Fold";
         Size = new Size(1280, 820);
         MinimumSize = new Size(480, 520);
         StartPosition = FormStartPosition.CenterScreen;
@@ -47,8 +47,8 @@ class MainForm : Form
             }
             catch (Exception ex)
             {
-                var ask = MessageBox.Show("Studio Desk needs Microsoft Edge WebView2. It comes with Windows 10 and 11 but seems to be missing.\n\nOpen the download page?\n\n" + ex.Message,
-                    "Studio Desk", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                var ask = MessageBox.Show("Four Fold needs Microsoft Edge WebView2. It comes with Windows 10 and 11 but seems to be missing.\n\nOpen the download page?\n\n" + ex.Message,
+                    "Four Fold", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (ask == DialogResult.Yes) Open("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
                 Close();
                 return;

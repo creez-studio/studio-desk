@@ -27,15 +27,15 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
 
-/* Studio Desk for Android: the Studio Desk website in a full-screen app.
-   Files it saves go to Downloads/Studio Desk; Share and Print use the phone's own share sheet and print service.
+/* Four Fold for Android: the Four Fold website in a full-screen app.
+   Files it saves go to Downloads/Four Fold; Share and Print use the phone's own share sheet and print service.
    WhatsApp links open the WhatsApp app, Share sends the PDF straight into the client's chat,
    and WhatsApp messages set for later come back as notifications. */
 public class MainActivity extends Activity {
   static final String HOME = "https://creez-studio.github.io/studio-desk/";
   static final int PICK_FILE = 7;
   static final String OFFLINE = "<html><body style=\"font:16px sans-serif;background:#f4f3f0;color:#1c1c1c;display:flex;align-items:center;justify-content:center;height:90vh;text-align:center;padding:20px\">"
-    + "<div><h2>No internet connection</h2><p style=\"color:#85837e\">Studio Desk needs the internet to load and sync your projects.</p>"
+    + "<div><h2>No internet connection</h2><p style=\"color:#85837e\">Four Fold needs the internet to load and sync your projects.</p>"
     + "<p><a href=\"" + HOME + "\" style=\"display:inline-block;background:#1c1c1c;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none\">Try again</a></p></div></body></html>";
 
   WebView web;
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     s.setSupportMultipleWindows(false);
     s.setJavaScriptCanOpenWindowsAutomatically(true);
     s.setTextZoom(100);
-    s.setUserAgentString(s.getUserAgentString() + " StudioDeskApp/1.1 StudioDesk/2");   // tells the site this app can remind
+    s.setUserAgentString(s.getUserAgentString() + " StudioDeskApp/1.2 StudioDesk/2");   // tells the site this app can remind
     CookieManager.getInstance().setAcceptCookie(true);
     WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
     web.addJavascriptInterface(new Bridge(), "SDNative");
@@ -156,8 +156,8 @@ public class MainActivity extends Activity {
           Uri u = save(name, mime, m.optString("data"));
           if (mime.equals("application/pdf")) {
             try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); }
-            catch (ActivityNotFoundException e) { toast("Saved to Downloads/Studio Desk"); }
-          } else toast("Saved to Downloads/Studio Desk: " + name);
+            catch (ActivityNotFoundException e) { toast("Saved to Downloads/Four Fold"); }
+          } else toast("Saved to Downloads/Four Fold: " + name);
           break;
         }
         case "share": {
@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
           break;
         }
         case "print": {
-          String title = m.optString("title", "Studio Desk");
+          String title = m.optString("title", "Four Fold");
           PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
           pm.print(title, web.createPrintDocumentAdapter(title),
             new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build());
@@ -195,16 +195,16 @@ public class MainActivity extends Activity {
     } catch (Exception e) { toast("Could not do that: " + e.getMessage()); }
   }
 
-  /* writes into Downloads/Studio Desk (no storage permission needed on Android 10 and later) */
+  /* writes into Downloads/Four Fold (no storage permission needed on Android 10 and later) */
   Uri save(String name, String mime, String b64) throws Exception {
     byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
     String safe = name.replaceAll("[\\\\/:*?\"<>|]", "-");
-    if (safe.isEmpty()) safe = "Studio Desk file";
+    if (safe.isEmpty()) safe = "Four Fold file";
     ContentResolver cr = getContentResolver();
     ContentValues v = new ContentValues();
     v.put(MediaStore.Downloads.DISPLAY_NAME, safe);
     v.put(MediaStore.Downloads.MIME_TYPE, mime);
-    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Studio Desk");
+    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Four Fold");
     v.put(MediaStore.Downloads.IS_PENDING, 1);
     Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
     if (u == null) throw new Exception("the Downloads folder is not available");

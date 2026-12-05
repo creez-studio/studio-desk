@@ -15,7 +15,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /* Reminders for WhatsApp messages set to go later. The page sends the list; each one becomes an alarm,
-   and at that time a notification appears. Tapping it opens Studio Desk with the message ready to send.
+   and at that time a notification appears. Tapping it opens Four Fold with the message ready to send.
    Only reminders the app itself stored are shown, so other apps cannot use this to post notifications. */
 public class ReminderReceiver extends BroadcastReceiver {
   static final String PREFS = "reminders", KEY = "items", CHANNEL = "reminders", ACTION = "com.creezstudio.studiodesk.REMIND";
@@ -74,7 +74,7 @@ public class ReminderReceiver extends BroadcastReceiver {
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     Notification n = new Notification.Builder(c, CHANNEL)
       .setSmallIcon(android.R.drawable.stat_notify_chat)
-      .setContentTitle(title.isEmpty() ? "Studio Desk reminder" : title)
+      .setContentTitle(title.isEmpty() ? "Four Fold reminder" : title)
       .setContentText(body)
       .setStyle(new Notification.BigTextStyle().bigText(body))
       .setCategory(Notification.CATEGORY_REMINDER)

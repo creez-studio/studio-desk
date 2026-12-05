@@ -17,6 +17,6 @@ jobs:
       - run: dotnet publish apps/windows/StudioDesk.csproj -c Release -o out
       - uses: actions/upload-artifact@v4
         with:
-          name: Studio-Desk-Windows
+          name: Four-Fold-Windows
           path: out/StudioDesk.exe
           retention-days: 30
