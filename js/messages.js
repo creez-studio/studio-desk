@@ -4,7 +4,7 @@
 const MSG_DOCS = [['none', 'No file'], ['quote', 'Quotation'], ['bill', 'Bill for the stage'], ['invoice', 'Invoice'], ['hosting', 'Domain & hosting sheet']];
 const MSG_LINKS = [['none', 'No links'], ['preview', 'Dummy / preview links'], ['final', 'Live site & handover links'], ['all', 'All links']];
 const MSG_WAIT = [['', 'Nothing (just information)'], ['reply', 'A reply from the client'], ['payment', 'A payment']];
-const MSG_FIELDS = ['client', 'company', 'project', 'no', 'stage', 'amount', 'total', 'received', 'balance', 'due', 'links', 'file', 'deliverables', 'item', 'upi', 'lastpaid', 'lastpaiddate', 'myname', 'studio', 'statuslink'];
+const MSG_FIELDS = ['client', 'company', 'project', 'no', 'stage', 'stageno', 'plan', 'amount', 'total', 'received', 'balance', 'due', 'links', 'file', 'deliverables', 'item', 'upi', 'lastpaid', 'lastpaiddate', 'myname', 'studio', 'statuslink'];
 
 const tplById = id => S.templates.find(t => t.id === id) || S.templates[0];
 
@@ -31,6 +31,8 @@ function msgContext(p, d) {
   const pays = paymentsSorted(p), last = pays[pays.length - 1];
   const dls = p.deliverables.filter(x => x.stageId === d.stageId && x.name);
   const spec = msgSpec(p, d);
+  const pre = dls.filter(x => x.timing === 'before'), post = dls.filter(x => x.timing !== 'before'), li = a => a.map(x => '• ' + x.name).join('\n');
+  const plan = st && p.stages.length > 1 ? `Payment plan · stage ${si + 1} of ${p.stages.length}:\n` + p.stages.map((s, i) => `${i + 1}. ${s.label} · ${num(s.pct)}%${m.total > 0 ? ' · ' + inr(m.alloc[i].due) : ''}${i === si ? '  ← this bill' : m.alloc[i].paid ? '  ✓ paid' : ''}`).join('\n') + `` + (m.total > 0 ? `\nTotal ${inr(m.total)} · received so far ${inr(m.received)}` : '') : '';
   return {
     client: (c.name || c.company || '').trim().split(/\s+/)[0] || 'there',
     company: c.company || c.name || '',
@@ -44,7 +46,9 @@ function msgContext(p, d) {
     due: d.due ? fmtDate(d.due) : '',
     links: linksFor(p, d),
     file: spec ? safeName(spec.filename) + '.pdf' : '',
-    deliverables: dls.length ? 'Work in this stage:\n' + dls.map(x => '• ' + x.name).join('\n') : '',
+    deliverables: pre.length && post.length ? `Delivered before this payment:\n${li(pre)}\n\nWork after this payment:\n${li(post)}` : pre.length ? 'Delivered before this payment:\n' + li(pre) : post.length ? 'Work after this payment:\n' + li(post) : '',
+    plan,
+    stageno: st ? `${si + 1} of ${p.stages.length}` : '',
     item: d.item || (st ? st.label : p.title || ''),
     upi: pr.upi || '',
     lastpaid: last ? inr(last.amount) : '',

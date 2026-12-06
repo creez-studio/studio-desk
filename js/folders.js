@@ -133,11 +133,14 @@ const Folders = {
   },
   /* a copy of exactly what went to the client */
   saveSent(p, spec, file) {
-    if (!this.of(p) || !spec || !['mac', 'fsa'].includes(this.kind())) return;
+    if (!spec || !['mac', 'fsa'].includes(this.kind())) return;
     this.q = this.q.then(async () => {
-      const f = file || await specToPdfFile(spec, { scale: 1.6 });
-      await this.write(`${this.of(p)}/Documents/Sent/${todayISO()} ${safeName(spec.filename)}.pdf`, f);
-    }).catch(e => console.warn('Sent copy:', e.message));
+      if (!this.of(p)) { const rel = this.folderName(p); await this.mkdirs(rel, [{ path: 'Website/PROJECT.md', text: this.brief(p) }], true); this.remember(p, rel); }
+      const f = file || await specToPdfFile(spec, { scale: 1.6 }), name = safeName(spec.filename) + '.pdf';
+      await this.write(`${this.of(p)}/Documents/Sent/${todayISO()} ${name}`, f, true);
+      toast(`Saved to ${this.of(p)} / Documents / Sent`);
+    }).catch(e => { console.warn('Sent copy:', e.message); toast('Sent, but the PDF could not be saved to the project folder: ' + (e.message || ''), 'err'); });
+    this.syncDocs(p);
   }
 };
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };

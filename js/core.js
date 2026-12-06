@@ -40,6 +40,14 @@ function migrate(d) {
   if (typeof normaliseWorks === 'function') normaliseWorks(d); else d.works = d.works || [];
   if (!Array.isArray(d.templates) || !d.templates.length) d.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
   (d.clients || []).forEach(c => { if (c.whatsapp == null) c.whatsapp = ''; });
+  if (!d.meta.tplPlan) {
+    d.templates.forEach(t => {
+      if (/\{plan\}/.test(t.text || '')) return;
+      if (t.id === 't-bill') t.text = String(t.text).replace('\n\n{deliverables}', '\n\n{plan}\n\n{deliverables}').replace('({stage}).', '({stage} · stage {stageno}).');
+      if (t.id === 't-reminder') t.text = String(t.text).replace('UPI: {upi}\n\n', 'UPI: {upi}\n\n{plan}\n\n');
+    });
+    d.meta.tplPlan = true;
+  }
   if (!d.meta.tplStatus) { const t = DEFAULT_TEMPLATES.find(x => x.id === 't-status'); if (t && !d.templates.some(x => x.id === t.id)) d.templates.splice(Math.max(0, d.templates.length - 1), 0, clone(t)); d.meta.tplStatus = true; }
   if (!d.meta.seed2 && typeof addRealProjects === 'function') { addRealProjects(d); d.meta.seed2 = true; }
   if (!d.meta.seed3 && typeof updateRealData === 'function') { updateRealData(d); d.meta.seed3 = true; }
