@@ -244,14 +244,18 @@ async function runQueue(env) {
 const queueRow = x => ({ id: x.id, projectId: x.project_id, label: x.label, to: x.to_addr, subject: x.subject, sendAt: x.send_at, status: x.status, error: x.error, sentAt: x.sent_at, file: x.att_name || '' });
 
 /* ---------- client details form: a public link answers into a waiting list the owner's app picks up ---------- */
-const FORM_FIELDS = ['name', 'company', 'email', 'phone', 'whatsapp', 'website', 'instagram', 'address', 'type', 'pages', 'features', 'budget', 'deadline', 'references', 'requirements'];
+const FORM_FIELDS = ['name', 'company', 'email', 'phone', 'whatsapp', 'website', 'instagram', 'linkedin', 'address', 'package', 'type', 'pages', 'features', 'budget', 'deadline', 'references', 'requirements'];
 async function formOwner(env, code) {
   if (!isHex(code, 32)) return null;
   const o = await owner(env); if (!o) return null;
   const ws = await workspace(env, o.id);
   const pr = ws.data && ws.data.profile;
-  return pr && typeof pr.formKey === 'string' && pr.formKey === code ? { o, pr } : null;
+  if (!pr) return null;
+  if (typeof pr.formKey === 'string' && pr.formKey === code) return { o, pr, ws, link: null };
+  const link = list(pr.formLinks).find(l => l && typeof l.key === 'string' && l.key === code && !l.off);   // a personal link for one client
+  return link ? { o, pr, ws, link } : null;
 }
+const isLogo = v => typeof v === 'string' && v.length <= 300000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(v);
 
 /* ---------- routes ---------- */
 const routes = {
@@ -454,7 +458,11 @@ const routes = {
     const f = await formOwner(env, b.code);
     if (!f) { await miss(env, 'form:' + ip); throw new Fail(410, 'This form link was turned off. Ask for the new link.'); }
     const pr = profileView(f.pr);
-    return { studio: pr.studio || pr.name || '', name: pr.name || '', logo: pr.logo || '', accent: pr.accent || '' };
+    const out = { studio: pr.studio || pr.name || '', name: pr.name || '', logo: pr.logo || '', accent: pr.accent || '' };
+    const s = v => String(v == null ? '' : v).slice(0, 300);
+    if (f.link) out.personal = { name: s(f.link.name), company: s(f.link.company), budget: s(f.link.budget), package: s(f.link.package), note: s(f.link.note).slice(0, 600) };
+    else out.packages = list(f.ws.data.catalog && f.ws.data.catalog.packages).slice(0, 8).map(p => ({ name: s(p.name), tagline: s(p.tagline), price: Number(p.price) || 0, features: list(p.features).slice(0, 6).map(s) }));
+    return out;
   },
 
   'POST /form/submit': async (env, req, b, ip) => {
@@ -466,6 +474,8 @@ const routes = {
     if (!e.name && !e.company) throw new Fail(400, 'Add your name or company name.');
     if (!e.email && !e.phone && !e.whatsapp) throw new Fail(400, 'Add an email or phone number.');
     if (e.email && !isEmail(e.email)) throw new Fail(400, 'That email does not look right.');
+    if (isLogo(b.logo)) e.logo = b.logo;
+    if (f.link) e.link = f.link.key;
     const waiting = await env.DB.prepare('SELECT COUNT(*) AS n FROM intake WHERE owner_id = ?').bind(f.o.id).first();
     if (waiting && waiting.n >= 200) throw new Fail(429, 'Too many forms are waiting. Try again later.');
     await miss(env, 'formsend:' + ip);

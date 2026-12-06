@@ -133,6 +133,7 @@ function vClient() {
   const real = v => v && !/^(no|none|nil|nill|na|n\/a|-|nothing)$/i.test(String(v).trim());
   const contact = [c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`, c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`, c.phone2 && esc(c.phone2),
     real(c.instagram) && `<a href="${esc(/^https?:/.test(c.instagram) ? c.instagram : 'https://' + c.instagram.replace(/^@/, 'instagram.com/'))}" target="_blank" rel="noopener">Instagram ↗</a>`,
+    real(c.linkedin) && `<a href="${esc(/^https?:/.test(c.linkedin) ? c.linkedin : 'https://' + c.linkedin.replace(/^@/, 'linkedin.com/in/'))}" target="_blank" rel="noopener">LinkedIn ↗</a>`,
     real(c.website) && `<a href="${esc(/^https?:/.test(c.website) ? c.website : 'https://' + c.website)}" target="_blank" rel="noopener">${esc(c.website.replace(/^https?:\/\//, ''))} ↗</a>`].filter(Boolean);
   const today = todayISO(), dates = [];
   all.forEach(p => {
@@ -477,7 +478,7 @@ function vHosting() {
 function vServices() {
   const cat = S.catalog;
   return `
-  <div class="pj">
+  <div class="pj"><div class="pj-body split">
     <div class="editor">
       <div class="page-h"><div><h1>Services &amp; rates</h1><p class="mut">Your packages and add-ons. New projects copy from here; changing it never alters old quotations.</p></div></div>
       <section class="card"><div class="card-h"><h3>Packages</h3>${btn('+ Package', 'row-add', 'data-root="cat" data-path="packages" data-tpl="package"', 'sm')}</div>
@@ -526,7 +527,7 @@ function vServices() {
         <button class="btn pri" data-act="print">Save PDF</button></div>
       <div class="pv-scroll" id="pv-scroll"><div class="pv-sizer" id="pv-sizer"><div class="pv-pages" id="pv-pages"></div></div></div>
     </aside>
-  </div>`;
+  </div></div>`;
 }
 
 /* ---------- PROFILE ---------- */
@@ -595,7 +596,8 @@ function renderClientModal() {
       <div class="frow">${fld('Tagline', inp('draft', 'tagline', d.tagline, { ph: 'what they do' }), 'grow')}</div>
       <div class="frow">${fld('Email', inp('draft', 'email', d.email, { type: 'email' }))}${fld('WhatsApp number', inp('draft', 'whatsapp', d.whatsapp, { ph: 'leave empty to use Phone' }))}</div>
       <div class="frow">${fld('Phone', inp('draft', 'phone', d.phone))}${fld('Phone 2', inp('draft', 'phone2', d.phone2))}</div>
-      <div class="frow">${fld('Instagram', inp('draft', 'instagram', d.instagram, { ph: 'instagram.com/…' }))}${fld('Website', inp('draft', 'website', d.website))}</div>
+      <div class="frow">${fld('Instagram', inp('draft', 'instagram', d.instagram, { ph: 'instagram.com/…' }))}${fld('LinkedIn', inp('draft', 'linkedin', d.linkedin, { ph: 'linkedin.com/in/…' }))}</div>
+      <div class="frow">${fld('Website', inp('draft', 'website', d.website))}</div>
       <div class="frow">${fld('Address', ta('draft', 'address', d.address, { rows: 2 }), 'grow')}${fld('GSTIN', inp('draft', 'gstin', d.gstin))}</div>
       ${fld('Private notes (not printed)', ta('draft', 'notes', d.notes, { rows: 2 }))}
       ${inviteBlock(d)}

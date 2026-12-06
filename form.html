@@ -46,6 +46,19 @@
     .done .tick { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; color: #062b16; background: linear-gradient(180deg, #6ff0a8, #22b863); box-shadow: 0 0 30px rgba(79,227,148,.5); }
     .foot { text-align: center; margin-top: 26px; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: rgba(238,243,240,.4); }
     .hp { position: absolute; left: -9999px; }
+    .logo-up { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+    .logo-up .lp { width: 64px; height: 64px; border-radius: 16px; background: rgba(255,255,255,.06) center/contain no-repeat; border: 1px dashed rgba(255,255,255,.22); flex: none; display: grid; place-items: center; font-size: 11px; color: rgba(238,243,240,.45); }
+    .logo-up .lp.has { background-color: #fff; border-style: solid; color: transparent; }
+    .logo-up label { margin: 0; } .logo-up .file { display: inline-block; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; }
+    .logo-up small { display: block; color: rgba(238,243,240,.5); font-size: 12px; margin-top: 4px; }
+    .pk { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .pk button { text-align: left; padding: 14px; border-radius: 16px; font-weight: 500; display: flex; flex-direction: column; gap: 4px; }
+    .pk button b { font-size: 15px; } .pk button .pr { color: var(--g1); font-weight: 700; font-size: 17px; }
+    .pk button small { color: rgba(238,243,240,.55); font-size: 12px; line-height: 1.45; }
+    .pk button.on { border-color: rgba(79,227,148,.8); background: rgba(79,227,148,.12); box-shadow: 0 0 0 1px rgba(79,227,148,.5) inset; }
+    .agreed { padding: 14px 16px; border-radius: 16px; border: 1px solid rgba(79,227,148,.45); background: rgba(79,227,148,.08); margin-bottom: 12px; line-height: 1.5; }
+    .agreed b { color: var(--g1); }
+    .hint { font-size: 12.5px; color: rgba(238,243,240,.55); margin: -4px 0 12px; }
     @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -59,9 +72,14 @@
         <div class="row"><label><span class="req">Your name</span><input name="name" autocomplete="name"></label><label>Company / brand<input name="company" autocomplete="organization"></label></div>
         <div class="row"><label><span class="req">Email</span><input name="email" type="email" autocomplete="email"></label><label><span class="req">Phone</span><input name="phone" type="tel" autocomplete="tel"></label></div>
         <div class="row"><label>WhatsApp (if different)<input name="whatsapp" type="tel"></label><label>Instagram<input name="instagram" placeholder="@yourbrand"></label></div>
-        <div class="row"><label>Current website<input name="website" placeholder="If you have one"></label><label>City / address<input name="address" autocomplete="address-level2"></label></div>
+        <div class="row"><label>LinkedIn<input name="linkedin" placeholder="linkedin.com/in/…"></label><label>Current website<input name="website" placeholder="If you have one"></label></div>
+        <label>City / address<input name="address" autocomplete="address-level2"></label>
+        <div class="logo-up" id="logoBox"><span class="lp" id="lp">Logo</span><div><label class="file">Upload your logo<input type="file" id="logoIn" accept="image/png,image/jpeg,image/webp" hidden></label><small id="logoNote">PNG or JPG. Optional.</small></div></div>
       </section>
       <section class="card"><h2>Your website</h2>
+        <div id="agreed" class="agreed" hidden></div>
+        <div id="pkWrap" hidden><p class="hint">Pick the package closest to what you need. We'll confirm the final scope and price with you.</p><div class="pk" id="pk"></div></div>
+        <input type="hidden" name="package">
         <div class="row"><label>Type of website<select name="type"><option value="">Choose…</option><option>Portfolio</option><option>Studio / firm</option><option>Business</option><option>Online store</option><option>Landing page</option><option>Web app / tool</option><option>Other</option></select></label>
           <label>Pages you need<input name="pages" placeholder="e.g. Home, About, Work, Contact"></label></div>
         <label>Features<input name="features" placeholder="e.g. gallery, contact form, booking, blog, editor panel"></label>
@@ -80,8 +98,8 @@
   (function () {
     const code = (location.hash.match(/^#([0-9a-f]{32})$/) || [])[1] || '';
     const $ = id => document.getElementById(id), f = $('f'), msg = $('msg');
-    const FIELDS = ['name', 'company', 'email', 'phone', 'whatsapp', 'website', 'instagram', 'address', 'type', 'pages', 'features', 'budget', 'deadline', 'references', 'requirements'];
-    const LABELS = { name: 'Contact name', company: 'Company / brand', email: 'Email', phone: 'Phone', whatsapp: 'WhatsApp', website: 'Website', instagram: 'Instagram', address: 'Address', type: 'Website type', pages: 'Pages', features: 'Features', budget: 'Budget', deadline: 'Deadline', references: 'Reference sites', requirements: 'Requirements' };
+    const FIELDS = ['name', 'company', 'email', 'phone', 'whatsapp', 'website', 'instagram', 'linkedin', 'address', 'package', 'type', 'pages', 'features', 'budget', 'deadline', 'references', 'requirements'];
+    const LABELS = { name: 'Contact name', company: 'Company / brand', email: 'Email', phone: 'Phone', whatsapp: 'WhatsApp', website: 'Website', instagram: 'Instagram', linkedin: 'LinkedIn', address: 'Address', package: 'Package', type: 'Website type', pages: 'Pages', features: 'Features', budget: 'Budget', deadline: 'Deadline', references: 'Reference sites', requirements: 'Requirements' };
     const entry = () => { const e = {}; FIELDS.forEach(k => { e[k] = (f.elements[k].value || '').trim(); }); return e; };
     const check = e => !e.name && !e.company ? 'Add your name or company.' : !e.email && !e.phone ? 'Add an email or phone number.' : e.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email) ? 'That email does not look right.' : '';
     const KEY = 'ff.form.' + (code || 'offline');
@@ -97,10 +115,55 @@
         const ws = XLSX.utils.json_to_sheet([row]); ws['!cols'] = FIELDS.map(() => ({ wch: 24 }));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Client details');
         XLSX.writeFile(wb, `Project details — ${(e.company || e.name).replace(/[\\/:*?"<>|]+/g, '-')}.xlsx`);
-        msg.style.color = '#8ff5bd'; msg.textContent = code ? 'Saved a copy to your device.' : 'Saved. Send this file back by email or WhatsApp.';
+        msg.style.color = '#8ff5bd'; msg.textContent = code ? 'Saved a copy to your device.' : 'Saved. Send this file back by email or WhatsApp' + (logo ? ', with your logo.' : '.');
       } catch (x) { msg.textContent = x.message; }
     }
     $('xl').onclick = download;
+
+    /* logo: shrunk on the device to a small image before it is sent */
+    let logo = '';
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    $('logoIn').onchange = () => {
+      const file = $('logoIn').files[0]; if (!file) return;
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { $('logoNote').textContent = 'Use a PNG or JPG image.'; return; }
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        let side = 320, out = '';
+        for (let i = 0; i < 4 && (!out || out.length > 280000); i++, side = Math.round(side * .75)) {
+          const k = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          out = c.toDataURL('image/webp', .9); if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/png');
+        }
+        URL.revokeObjectURL(url);
+        if (out.length > 280000) { $('logoNote').textContent = 'That image is too large. Try a smaller file.'; return; }
+        logo = out; $('lp').style.backgroundImage = `url("${out}")`; $('lp').classList.add('has'); $('logoNote').textContent = file.name.slice(0, 40);
+      };
+      img.onerror = () => { $('logoNote').textContent = 'Could not read that image.'; };
+      img.src = url;
+    };
+
+    /* packages to choose from (general link) */
+    function showPackages(list) {
+      if (!list || !list.length) return;
+      const money = n => n ? '₹' + Number(n).toLocaleString('en-IN') : '';
+      const opts = [...list.map(p => ({ v: p.name, h: `<b>${esc(p.name)}</b>${p.price ? `<span class="pr">from ${money(p.price)}</span>` : ''}<small>${esc(p.tagline)}${p.features.length ? '<br>' + p.features.map(esc).join(' · ') : ''}</small>` })),
+        { v: 'Not sure — discuss on a call', h: '<b>Not sure yet</b><small>Let\'s talk it through on a call first.</small>' }];
+      $('pk').innerHTML = opts.map((o, i) => `<button type="button" data-i="${i}">${o.h}</button>`).join('');
+      const mark = () => [...$('pk').children].forEach((b, i) => b.classList.toggle('on', opts[i].v === f.elements.package.value));
+      $('pk').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; f.elements.package.value = opts[+b.dataset.i].v; mark(); localStorage.setItem(KEY, JSON.stringify(entry())); };
+      mark(); $('pkWrap').hidden = false;
+    }
+    /* a personal link: name and the amount agreed on the call are already filled in */
+    function showPersonal(p) {
+      if (!f.elements.name.value && p.name) f.elements.name.value = p.name;
+      if (!f.elements.company.value && p.company) f.elements.company.value = p.company;
+      if (p.budget) { f.elements.budget.value = p.budget; f.elements.budget.readOnly = true; }
+      if (p.package) f.elements.package.value = p.package;
+      const bits = [p.package && `Package: <b>${esc(p.package)}</b>`, p.budget && `Agreed budget: <b>${esc(p.budget)}</b>`].filter(Boolean);
+      if (bits.length || p.note) { $('agreed').innerHTML = `As discussed on our call<br>${bits.join(' · ')}${p.note ? `<br><span style="opacity:.75">${esc(p.note)}</span>` : ''}`; $('agreed').hidden = false; }
+      $('lead').textContent = `Hi${p.name ? ' ' + p.name : ''}! Thanks for the call. Please add the rest of your details so we can get started.`;
+    }
 
     if (!code) { $('send').textContent = 'Download to send'; $('xl').hidden = true; $('lead').textContent = 'Fill this in, then download the file and send it back by email or WhatsApp.'; }
     else fetch(window.SD_API + '/form/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
@@ -108,6 +171,7 @@
         if (!ok) { msg.textContent = j.error || 'This link is not active.'; $('send').disabled = true; return; }
         if (j.studio) { $('studio').textContent = j.studio; document.title = `Project details · ${j.studio}`; }
         $('sub').textContent = 'Project details';
+        if (j.personal) showPersonal(j.personal); else showPackages(j.packages);
         if (j.logo && /^(data:image\/|https:)/.test(j.logo)) { const img = new Image(); img.src = j.logo; img.alt = ''; $('head').firstElementChild.replaceWith(img); }
       }).catch(() => {});
 
@@ -118,7 +182,7 @@
       const e = entry(), bad = check(e); if (bad) { msg.textContent = bad; return; }
       const b = $('send'); b.disabled = true; b.textContent = 'Sending…';
       try {
-        const r = await fetch(window.SD_API + '/form/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, entry: e }) });
+        const r = await fetch(window.SD_API + '/form/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, entry: e, logo }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || 'Could not send. Try again, or download the file and send it.');
         localStorage.removeItem(KEY);

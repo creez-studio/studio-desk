@@ -3,12 +3,12 @@
 
 const CLIENT_COLS = [
   ['name', 'Contact name'], ['company', 'Company / brand'], ['email', 'Email'], ['phone', 'Phone'], ['whatsapp', 'WhatsApp'],
-  ['website', 'Website'], ['instagram', 'Instagram'], ['address', 'Address'], ['gstin', 'GSTIN'],
-  ['type', 'Website type'], ['pages', 'Pages'], ['features', 'Features'], ['budget', 'Budget'], ['deadline', 'Deadline'],
+  ['website', 'Website'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['address', 'Address'], ['gstin', 'GSTIN'],
+  ['package', 'Package'], ['type', 'Website type'], ['pages', 'Pages'], ['features', 'Features'], ['budget', 'Budget'], ['deadline', 'Deadline'],
   ['references', 'Reference sites'], ['requirements', 'Requirements'], ['notes', 'Notes']
 ];
-const CONTACT_KEYS = ['name', 'company', 'email', 'phone', 'whatsapp', 'website', 'instagram', 'address', 'gstin'];
-const BRIEF_KEYS = ['type', 'pages', 'features', 'budget', 'deadline', 'references', 'requirements'];
+const CONTACT_KEYS = ['name', 'company', 'email', 'phone', 'whatsapp', 'website', 'instagram', 'linkedin', 'address', 'gstin'];
+const BRIEF_KEYS = ['package', 'type', 'pages', 'features', 'budget', 'deadline', 'references', 'requirements'];
 const formUrl = key => new URL('form.html', location.href.split('#')[0]).href + (key ? '#' + key : '');
 const digits = s => String(s || '').replace(/\D/g, '').slice(-10);
 
@@ -29,7 +29,8 @@ function upsertClient(e, when) {
   let c = S.clients.find(x => (em && (x.email || '').toLowerCase() === em) || (ph.length >= 8 && [x.phone, x.whatsapp, x.phone2].some(n => digits(n) === ph)))
     || S.clients.find(x => e.company && (x.company || '').toLowerCase() === e.company.toLowerCase() && (!e.name || (x.name || '').toLowerCase() === e.name.toLowerCase()));
   const added = !c;
-  if (!c) { c = { id: uid('c'), name: '', company: '', tagline: '', email: '', whatsapp: '', phone: '', phone2: '', instagram: '', website: '', address: '', gstin: '', notes: '', logo: '' }; S.clients.unshift(c); }
+  if (!c) { c = { id: uid('c'), name: '', company: '', tagline: '', email: '', whatsapp: '', phone: '', phone2: '', instagram: '', linkedin: '', website: '', address: '', gstin: '', notes: '', logo: '' }; S.clients.unshift(c); }
+  if (typeof e.logo === 'string' && e.logo.length <= 300000 && /^data:image\/(png|jpeg|webp);base64,/.test(e.logo)) c.logo = e.logo;
   CONTACT_KEYS.forEach(k => { if (e[k]) c[k] = e[k]; });
   if (!c.whatsapp && e.phone) c.whatsapp = e.phone;
   const brief = BRIEF_KEYS.filter(k => e[k]).map(k => `${CLIENT_COLS.find(x => x[0] === k)[1]}: ${e[k]}`);
@@ -42,7 +43,12 @@ function upsertClient(e, when) {
 }
 function applyEntries(entries, how) {
   let a = 0, u = 0;
-  entries.forEach(x => { const r = upsertClient(x.entry || x, x.when); if (r) r.added ? a++ : u++; });
+  entries.forEach(x => {
+    const e = x.entry || x, r = upsertClient(e, x.when); if (!r) return;
+    r.added ? a++ : u++;
+    const l = e.link && (S.profile.formLinks || []).find(k => k.key === e.link);   // personal link: note who filled it
+    if (l) { l.filled = x.when || todayISO(); l.clientId = r.c.id; }
+  });
   if (a || u) { Store.save(true); rerenderView(); toast(`${how}: ${a} new client${a === 1 ? '' : 's'}${u ? `, ${u} updated` : ''}`); }
   return a + u;
 }
@@ -108,7 +114,19 @@ function secClientIntake() {
           ${btn('Offline form link', 'in-copy-offline', '', 'sm')}</div></div>
       <div><b class="sm">Excel</b><p class="mut sm">Import a filled form or any sheet with name / company / email / phone columns. Matching clients are updated, not doubled.</p>
         <div class="acts"><label class="btn sm file">${ico('file')}Import Excel<input type="file" accept=".xlsx,.xls,.csv" data-in-import hidden></label>${btn('Export all clients', 'in-export', '', 'sm')}${btn('Blank template', 'in-template', '', 'sm ghost')}</div></div>
-    </div></section>`;
+    </div>${owner ? secPersonalLinks() : ''}</section>`;
+}
+
+/* personal links: for clients you have already spoken to, with their name and the agreed amount filled in */
+function secPersonalLinks() {
+  const links = S.profile.formLinks || [], pk = (S.catalog.packages || []).map(p => p.name).filter(Boolean);
+  return `<div class="pl"><b class="sm">Personal links</b><p class="mut sm">After a call, make a link just for that client. Their name and the budget you agreed are already filled in; they add the rest (email, phone, Instagram, LinkedIn, logo).</p>
+    <div class="pl-new"><input id="pl-name" placeholder="Client name"><input id="pl-company" placeholder="Company (optional)"><input id="pl-budget" placeholder="Agreed budget, e.g. ₹12,000">
+      <select id="pl-package"><option value="">Package (optional)</option>${pk.map(n => `<option>${esc(n)}</option>`).join('')}</select>
+      <input id="pl-note" class="wide" placeholder="Note for the client (optional), e.g. 6 pages, ready by March">${btn('Create link', 'in-pl-add', '', 'sm pri')}</div>
+    ${links.length ? `<div class="pl-list">${links.map(l => `<div class="pl-row${l.off ? ' off' : ''}"><div class="grow"><b>${esc(l.name || l.company || 'Client')}</b><span class="mut sm">${esc([l.package, l.budget].filter(Boolean).join(' · '))}</span></div>
+      <span class="spill${l.filled ? ' s-completed' : ''}">${l.filled ? 'Filled ' + fmtDate(l.filled, 'short') : 'Waiting'}</span>
+      ${btn('Copy', 'in-pl-copy', `data-k="${l.key}"`, 'sm')}${btn('WhatsApp', 'in-pl-wa', `data-k="${l.key}"`, 'sm')}${btn('×', 'in-pl-del', `data-k="${l.key}" title="Remove link"`, 'sm ghost warn')}</div>`).join('')}</div>` : ''}</div>`;
 }
 
 function intakeAction(act, a) {
@@ -124,6 +142,19 @@ function intakeAction(act, a) {
     case 'in-export': exportClients(S.clients); break;
     case 'in-template': downloadTemplate(); break;
     case 'in-import': break;   // handled on change
+    case 'in-pl-add': {
+      const v = id => ($('#' + id)?.value || '').trim();
+      if (!v('pl-name') && !v('pl-company')) { toast('Add the client name first', 'err'); break; }
+      (pr.formLinks = pr.formLinks || []).unshift({ key: toHex(crypto.getRandomValues(new Uint8Array(16))), name: v('pl-name'), company: v('pl-company'), budget: v('pl-budget'), package: v('pl-package'), note: v('pl-note'), created: todayISO() });
+      Store.save(true); rerenderView(); navigator.clipboard?.writeText(formUrl(pr.formLinks[0].key)).catch(() => {});
+      toast('Personal link copied — it works once this change has synced'); break;
+    }
+    case 'in-pl-copy': navigator.clipboard.writeText(formUrl(a.dataset.k)).then(() => toast('Link copied')); break;
+    case 'in-pl-wa': {
+      const l = (pr.formLinks || []).find(x => x.key === a.dataset.k); if (!l) break;
+      window.open(`https://wa.me/?text=${encodeURIComponent(`Hi${l.name ? ' ' + l.name : ''}, thanks for the call! Please add your details here so we can start:\n${formUrl(l.key)}\n\nThanks,\n${pr.name || pr.studio || ''}`)}`, '_blank', 'noopener'); break;
+    }
+    case 'in-pl-del': if (confirm('Remove this link? It stops working right away.')) { pr.formLinks = (pr.formLinks || []).filter(x => x.key !== a.dataset.k); Store.save(true); rerenderView(); } break;
   }
   return true;
 }
