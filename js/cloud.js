@@ -208,6 +208,7 @@ function initSync() {
   });
   window.addEventListener('online', () => syncNow());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+  window.addEventListener('focus', () => { if (Date.now() - (Cloud.checked || 0) > 3000) syncNow(); });
   setInterval(syncTick, 1500);
   syncNow();
 }

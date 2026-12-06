@@ -153,3 +153,6 @@
 .pill-part { background: #fff3dc; color: #9a5b00; }
 .pill-late { background: #fdeceb; color: #c62828; }
 .logo-t.big { font-size: 30px; word-spacing: 0; letter-spacing: .5px; }
+.stg { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; align-items: baseline; }
+.stg-n { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut, #888); }
+.stg-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.5; color: var(--mut, #777); }

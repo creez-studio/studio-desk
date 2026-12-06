@@ -17,15 +17,13 @@ function logoCircle(c) {
 }
 
 function clientLines(c) {
+  /* only what a document needs: company (or contact), email, phone; GSTIN when set */
   const lines = [];
-  const co = [c.company, c.tagline].filter(Boolean).join(' · ');
-  if (co) lines.push(esc(co));
+  const other = c.name && c.company ? c.company : '';
+  if (other) lines.push(esc(other));
   if (c.email) lines.push(esc(c.email));
   const ph = [c.phone, c.phone2].filter(Boolean).join(' · ');
   if (ph) lines.push(esc(ph));
-  if (c.instagram) lines.push(esc(c.instagram));
-  if (c.website) lines.push(esc(c.website));
-  if (c.address) lines.push(esc(c.address).replace(/\n/g, '<br>'));
   if (c.gstin) lines.push('GSTIN ' + esc(c.gstin));
   return lines.join('<br>');
 }
@@ -131,9 +129,11 @@ function hostingBlocks(p, pr) {
 
 function quotePaymentBlock(p, pr) {
   const m = money(p);
-  const lines = p.stages.map((s, i) => `<div><b>${+num(s.pct).toFixed(2)}%</b> ${esc(lowerFirst(s.label))} · <b>${inr(m.amounts[i])}</b></div>`);
+  const n = p.stages.length;
+  const lines = p.stages.map((s, i) => `<div class="stg"><span class="stg-n">Stage ${i + 1}</span><span>${esc(s.label)} · ${+num(s.pct).toFixed(2)}%</span><b>${inr(m.amounts[i])}</b></div>`);
   m.tbd.forEach(it => lines.push(`<div class="mut">${esc(it.name)} billed separately</div>`));
-  return `${label('Payment')}<div class="pay2"><div class="pcard">${lines.join('')}</div>${payDetailsCard(pr)}</div>`;
+  const note = n > 1 ? `<div class="stg-note">The total is split into ${n} stages. A separate bill is sent at each stage, and work moves to the next stage once that bill is paid.</div>` : '';
+  return `${label('Payment stages & billing')}<div class="pay2"><div class="pcard">${lines.join('')}${note}</div>${payDetailsCard(pr)}</div>`;
 }
 
 /* ---------- QUOTATION ---------- */

@@ -51,7 +51,7 @@ function route() {
   if (view !== UI.view || (id || null) !== UI.id) { UI.tab = 'quote'; UI.billStage = null; UI.etab = 'overview'; }
   if (UI.pending) {
     UI.tab = UI.pending.tab || 'quote'; UI.billStage = UI.pending.stage || null;
-    UI.etab = UI.pending.etab || (UI.tab !== 'quote' ? 'files' : UI.etab);
+    UI.etab = UI.pending.etab || 'quote';
     UI.pending = null;
   }
   UI.view = view; UI.id = id || null;
@@ -130,9 +130,10 @@ function vClient() {
   const c = S.clients.find(x => x.id === UI.id);
   if (!c) return `<section class="card">${emptyState('Client not found', 'It may have been deleted.', '<a class="btn" href="#/clients">Back to clients</a>')}</section>`;
   const n = clientNumbers(c), all = S.projects.filter(p => p.clientId === c.id).sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+  const real = v => v && !/^(no|none|nil|nill|na|n\/a|-|nothing)$/i.test(String(v).trim());
   const contact = [c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`, c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`, c.phone2 && esc(c.phone2),
-    c.instagram && `<a href="${esc(/^https?:/.test(c.instagram) ? c.instagram : 'https://' + c.instagram.replace(/^@/, 'instagram.com/'))}" target="_blank" rel="noopener">Instagram ↗</a>`,
-    c.website && `<a href="${esc(/^https?:/.test(c.website) ? c.website : 'https://' + c.website)}" target="_blank" rel="noopener">${esc(c.website.replace(/^https?:\/\//, ''))} ↗</a>`].filter(Boolean);
+    real(c.instagram) && `<a href="${esc(/^https?:/.test(c.instagram) ? c.instagram : 'https://' + c.instagram.replace(/^@/, 'instagram.com/'))}" target="_blank" rel="noopener">Instagram ↗</a>`,
+    real(c.website) && `<a href="${esc(/^https?:/.test(c.website) ? c.website : 'https://' + c.website)}" target="_blank" rel="noopener">${esc(c.website.replace(/^https?:\/\//, ''))} ↗</a>`].filter(Boolean);
   const today = todayISO(), dates = [];
   all.forEach(p => {
     const m = money(p), t = p.title || p.no;

@@ -257,9 +257,9 @@ function shellAction(act, a) {
       closeDrawer();
       if (UI.view === 'project' && UI.id === pid) {
         UI.tab = tab.tab; UI.billStage = tab.stage;
-        if (UI.etab !== 'quote') UI.etab = 'files';
+        UI.etab = 'quote';
         rerenderView();
-      } else { UI.pending = { tab: tab.tab, stage: tab.stage, etab: 'files' }; location.hash = `#/project/${pid}`; }
+      } else { UI.pending = { tab: tab.tab, stage: tab.stage, etab: 'quote' }; location.hash = `#/project/${pid}`; }
       return true;
     }
     case 'fold': UI.fold[a.dataset.k] = !foldOpen(a.dataset.k); rerenderView(); return true;
@@ -335,7 +335,7 @@ function mountClientFolios() {
       onOpen: it => {
         if (it.url) return window.open(it.url, '_blank', 'noopener');
         if (it.tab.startsWith('bill:')) { UI.tab = 'bill'; UI.billStage = it.tab.slice(5); } else { UI.tab = it.tab; UI.billStage = null; }
-        UI.etab = 'files'; location.hash = '#/project/' + p.id;
+        UI.etab = 'quote'; location.hash = '#/project/' + p.id;
       }
     });
   });
