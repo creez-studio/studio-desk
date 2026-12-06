@@ -448,15 +448,28 @@ function vHosting() {
   <div class="page-h"><div><h1>Domains &amp; hosting</h1><p class="mut">Research with AI in Excel, import it, and it becomes the client's domain & hosting page.</p></div></div>
   <section class="card"><div class="card-h"><h3>How it works</h3></div>
     <ol class="flow">
-      <li><b>Copy the prompt</b><span>${btn('Copy AI prompt', 'copy-prompt', '', 'sm')} — it asks for the exact columns this app reads.</span></li>
-      <li><b>Send the template</b><span>${btn('Download Excel template', 'xl-template', '', 'sm')} — attach it to ChatGPT / Claude with the prompt.</span></li>
-      <li><b>Import the answer</b><span>Choose the project, then import the .xlsx they give back.</span></li>
+      <li><b>Type the domains</b><span>Choose the project and type the names the client wants. The prompt fills itself in.</span></li>
+      <li><b>Copy the prompt</b><span>${btn('Copy AI prompt', 'copy-prompt', '', 'sm')} ${btn('Download Excel template', 'xl-template', '', 'sm ghost')} — paste the prompt and attach the template in ChatGPT / Claude. It checks the web for availability and prices.</span></li>
+      <li><b>Import the answer</b><span>Import the .xlsx they give back. It becomes the client's domain &amp; hosting page.</span></li>
     </ol>
-    <div class="frow">
-      ${fld('Import into project', `<select id="imp-project">${S.projects.map(p => `<option value="${p.id}">${esc(clientLabel(clientOf(p)))} — ${esc(p.no)}</option>`).join('')}</select>`, 'grow')}
-      <label class="btn pri file">Import Excel<input type="file" accept=".xlsx,.xls,.csv" data-file="xl" data-target="select" hidden></label>
-    </div>
-    <p class="mut sm">Columns read — <b>Domains</b>: ${DOMAIN_COLS.join(' · ')}. <b>Hosting</b>: ${HOSTING_COLS.join(' · ')}. <b>Notes</b>: Section · Note. Similar header names also work.</p>
+    ${(() => { const h = hpState(); return `<div class="hp">
+      <div class="hp-form">
+        ${fld('Project', `<select id="imp-project">${S.projects.map(p => `<option value="${p.id}"${p.id === h.pid ? ' selected' : ''}>${esc(clientLabel(clientOf(p)))} — ${esc(p.no)}</option>`).join('')}</select>`)}
+        <div class="frow">${fld('Brand name', `<input data-hp="brand" value="${esc(h.brand)}" placeholder="e.g. Space Motivate">`, 'grow')}${fld('What they do', `<input data-hp="what" value="${esc(h.what)}" placeholder="e.g. architecture studio">`, 'grow')}</div>
+        ${fld('Domain names to check — one per line', `<textarea data-hp="domains" rows="4" placeholder="spacemotivate.com&#10;spacemotivate.in&#10;spacemotivate.studio">${esc(h.domains)}</textarea>`)}
+        <div class="frow">${fld('Preferred endings', `<input data-hp="endings" value="${esc(h.endings)}">`, 'grow')}${fld('Anything else (optional)', `<input data-hp="note" value="${esc(h.note)}" placeholder="e.g. budget under ₹1,000 a year">`, 'grow')}</div>
+        <div class="acts">${btn('Copy AI prompt', 'copy-prompt', '', 'pri')}${btn('Download Excel template', 'xl-template', '')}<label class="btn file">Import Excel<input type="file" accept=".xlsx,.xls,.csv" data-file="xl" data-target="select" hidden></label></div>
+      </div>
+      <div class="hp-pv">${fld('Prompt preview', `<textarea id="hp-preview" readonly rows="16">${esc(hpPrompt())}</textarea>`)}</div>
+    </div>`; })()}
+    <details class="xl-guide"><summary>Excel layout — how the sheet must look</summary>
+      <p class="mut sm">One file, three sheets. Row 1 holds the headers spelled exactly like this; each row below is one domain or plan. Prices are plain numbers without ₹. Similar header names also work.</p>
+      ${[['Domains', DOMAIN_COLS, DOMAIN_HELP], ['Hosting', HOSTING_COLS, HOSTING_HELP], ['Notes', ['Section', 'Note'], [['Domain, Hosting or Ownership', 'Domain'], ['One caveat per row', 'Prices + 18% GST']]]].map(([n, cols, help]) => `<div class="xl-sheet"><b class="sm">Sheet “${n}”</b>
+        <div class="xl-scroll"><table class="xl"><tr><th></th>${cols.map((_, i) => `<th>${colLetter(i)}</th>`).join('')}</tr>
+          <tr><th>1</th>${cols.map(c => `<td class="h">${esc(c)}</td>`).join('')}</tr>
+          <tr><th>2</th>${help.map(x => `<td>${esc(x[1])}</td>`).join('')}</tr>
+          <tr class="what"><th></th>${help.map(x => `<td>${esc(x[0])}</td>`).join('')}</tr></table></div></div>`).join('')}
+    </details>
   </section>
   <section class="card"><div class="card-h"><h3>My default hosting plans</h3><div class="acts">${btn('Export Excel', 'xl-export-lib', '', 'sm')}<label class="btn sm file">Import plans<input type="file" accept=".xlsx,.xls,.csv" data-file="xl" data-target="lib" hidden></label></div></div>
     <p class="mut sm">Loaded into every new project. Update prices here when they change.</p>
@@ -965,10 +978,13 @@ function onClick(e) {
     case 'fo-preview': $('.preview')?.scrollIntoView({ behavior: 'smooth' }); break;
     case 'copy-url': navigator.clipboard.writeText(a.dataset.url).then(() => toast('Link copied'), () => toast('Could not copy', 'err')); break;
     case 'print': { const spec = currentSpec(); if (spec) printSpec(spec); break; }
-    case 'copy-prompt': copyText(aiPrompt(UI.view === 'project' ? p : null)); break;
+    case 'copy-prompt': copyText(UI.view === 'hosting' ? hpPrompt() : aiPrompt(UI.view === 'project' ? p : null)); break;
     case 'xl-template': {
       const base = UI.view === 'project' && p ? { ...p.hosting, domains: p.hosting.domains } : { ...S.hostingLibrary, domains: [] };
-      downloadWorkbook(hostingToWorkbook(base, { withPrompt: aiPrompt(UI.view === 'project' ? p : null), example: true }), `${UI.view === 'project' && p ? clientLabel(clientOf(p)) + ' - ' : ''}Domain & Hosting template`);
+      const hp = UI.view === 'hosting' ? hpState() : null, hpP = hp && hp.pid ? projectById(hp.pid) : null;
+      const wanted = hp ? String(hp.domains || '').split(/[\s,]+/).map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+      const who = UI.view === 'project' && p ? clientLabel(clientOf(p)) + ' - ' : hp && hp.brand ? hp.brand + ' - ' : '';
+      downloadWorkbook(hostingToWorkbook(base, { withPrompt: hp ? hpPrompt() : aiPrompt(UI.view === 'project' ? p : null), example: true, wanted }), `${who}Domain & Hosting template`);
       break;
     }
     case 'xl-export': downloadWorkbook(hostingToWorkbook(p.hosting), `${clientLabel(clientOf(p))} - Domain & Hosting`); break;

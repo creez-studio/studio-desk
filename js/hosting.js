@@ -6,6 +6,30 @@
 
 const DOMAIN_COLS = ['Domain', 'Status', 'First Year', 'Per Year After', 'Registrar', 'Recommended', 'Note'];
 const HOSTING_COLS = ['Plan', 'Description', 'Monthly', 'Yearly', 'Renews At', 'Renew Unit', 'Recommended', 'Note'];
+/* what goes in each column, with an example — same order as the columns above */
+const DOMAIN_HELP = [['Full name with its ending', 'spacemotivate.com'], ['Available or Taken', 'Available'], ['Price for the first year in ₹, number only', '499'], ['Renewal price per year in ₹', '1499'], ['Where to buy it', 'Hostinger'], ['Yes on exactly one row, else empty', 'Yes'], ['Offer terms or the page the price came from', '₹1 needs a 2-year term']];
+const HOSTING_HELP = [['Plan name', 'Hostinger Premium'], ['One short line', 'Free SSL, fast in India'], ['₹ per month, number only', '149'], ['₹ per year, number only', '1788'], ['Renewal price, number only', '449'], ['mo or yr', 'mo'], ['Yes on exactly one row, else empty', 'Yes'], ['Term or caveat', '48-month term']];
+const colLetter = i => String.fromCharCode(65 + i);
+function layoutText() {
+  const sheet = (name, cols, help) => `Sheet "${name}" (row 1 = these headers, then one ${name === 'Domains' ? 'domain' : 'plan'} per row):\n` + cols.map((c, i) => `  ${colLetter(i)}  ${c} — ${help[i][0]} (e.g. ${help[i][1]})`).join('\n');
+  return `${sheet('Domains', DOMAIN_COLS, DOMAIN_HELP)}\n\n${sheet('Hosting', HOSTING_COLS, HOSTING_HELP)}\n\nSheet "Notes":\n  A  Section — Domain, Hosting or Ownership\n  B  Note — one caveat per row (e.g. Prices + 18% GST)`;
+}
+/* the Domains & hosting page: details typed in the prompt panel */
+function hpState() {
+  const pid = UI.hp && UI.hp.pid && projectById(UI.hp.pid) ? UI.hp.pid : (S.projects[0] || {}).id;
+  if (!UI.hp || UI.hp.pid !== pid) {
+    const p = pid && projectById(pid), c = p ? clientOf(p) : null;
+    UI.hp = { pid, brand: c ? (c.company || c.name || '') : '', what: '', domains: '', endings: '.com .in .co.in .studio', note: '' };
+  }
+  return UI.hp;
+}
+function hpPrompt() { const h = hpState(); return aiPrompt(h.pid ? projectById(h.pid) : null, h); }
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.hp; if (!k) return;
+  hpState()[k] = e.target.value;
+  const pv = document.getElementById('hp-preview'); if (pv) pv.value = hpPrompt();
+});
+document.addEventListener('change', e => { if (e.target.id === 'imp-project' && UI.view === 'hosting') { UI.hp = { pid: e.target.value }; rerenderView(); } });
 
 const ALIASES = {
   domain: ['domain', 'domainname', 'name', 'url'],
@@ -110,10 +134,11 @@ function readWorkbookFile(file) {
   });
 }
 
-function hostingToWorkbook(h, { withPrompt = '', example = false } = {}) {
+function hostingToWorkbook(h, { withPrompt = '', example = false, wanted = [] } = {}) {
   const wb = XLSX.utils.book_new();
   const dRows = (h.domains || []).map(d => [d.name, d.status, d.first, d.renew, d.registrar || '', d.recommended ? 'Yes' : '', d.note || '']);
   const pRows = (h.plans || []).map(p => [p.name, p.desc || '', p.monthly, p.yearly, p.renews, p.unit || '', p.recommended ? 'Yes' : '', p.note || '']);
+  if (example && !dRows.length && wanted.length) wanted.forEach(d => dRows.push([d, '', '', '', '', '', '']));
   if (example && !dRows.length) dRows.push(['yourbrand.com', 'Available', '1*', 1499, 'Hostinger', 'Yes', ''], ['yourbrand.in', 'Taken', '', '', '', '', '']);
   const ws1 = XLSX.utils.aoa_to_sheet([DOMAIN_COLS, ...dRows]);
   const ws2 = XLSX.utils.aoa_to_sheet([HOSTING_COLS, ...pRows]);
@@ -141,27 +166,29 @@ function downloadWorkbook(wb, name) {
   XLSX.writeFile(wb, name.replace(/[\\/:*?"<>|]/g, '-') + '.xlsx');
 }
 
-function aiPrompt(p) {
+function aiPrompt(p, o = {}) {
   const pr = D().profile;
   const c = p ? clientOf(p) : null;
-  const brand = c ? (c.company || c.name) : '[CLIENT BRAND NAME]';
-  const what = c && c.tagline ? c.tagline : '[what the client does, e.g. architecture studio]';
+  const brand = (o.brand || '').trim() || (c ? (c.company || c.name) : '[CLIENT BRAND NAME]');
+  const what = (o.what || '').trim() || (c && c.tagline ? c.tagline : '[what the client does, e.g. architecture studio]');
+  const wanted = String(o.domains || '').split(/[\s,]+/).map(s => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).filter(Boolean);
+  const endings = (o.endings || '').trim();
   const pkg = p ? (p.items.filter(i => i.kind === 'package').map(i => i.name).join(' + ') || 'portfolio') : 'portfolio';
   return `I'm a freelance web designer in ${pr.location || 'India'} preparing a domain & hosting sheet for a client. Please research and fill an Excel file.
 
 Client brand: ${brand}
 What they do: ${what}
 Website type: ${pkg} website (hand-coded static site with an image gallery and a small editor panel)
-Currency: Indian Rupees (INR). Date checked: ${fmtDate(todayISO())}
+Currency: Indian Rupees (INR). Date checked: ${fmtDate(todayISO())}${o.note && o.note.trim() ? `\nAlso note: ${o.note.trim()}` : ''}
 
-1) DOMAINS — Suggest 8–12 domain names based on the brand (.com, .in, .co.in and creative ones like .studio .design .art). Check current availability as well as you can and mark each "Available" or "Taken". Give first-year price and yearly renewal price in INR from registrars popular in India (Hostinger, GoDaddy, BigRock, Namecheap). Mark exactly ONE as Recommended.
+1) DOMAINS — ${wanted.length ? `First check these exact names the client wants, one row each, in this order:\n${wanted.map(d => '   - ' + d).join('\n')}\nThen add 4–8 close alternatives` : 'Suggest 8–12 domain names based on the brand'}${endings ? ` (preferred endings: ${endings})` : ' (.com, .in, .co.in and creative ones like .studio .design .art)'}.
+Search the web live for each name (registrar search pages or WHOIS) and mark it "Available" or "Taken" — do not guess. Give the current first-year and yearly renewal price in INR from registrars popular in India (Hostinger, GoDaddy, BigRock, Namecheap), using the cheapest real offer you find, and put the source page in Note. Mark exactly ONE available name as Recommended.
 
 2) HOSTING — List 4–6 hosting options for this kind of site: free static hosts (Cloudflare Pages, GitHub Pages, Netlify) and paid shared/cloud plans (Hostinger, Bluehost, GoDaddy) with monthly, yearly and renewal prices in INR. Mark exactly ONE as Recommended.
 
-Return a downloadable .xlsx file with exactly these three sheets and header rows:
-Sheet "Domains": ${DOMAIN_COLS.join(' | ')}
-Sheet "Hosting": ${HOSTING_COLS.join(' | ')}
-Sheet "Notes": Section | Note
+Return ONE downloadable .xlsx file laid out exactly like this — the headers in row 1 spelled as shown, no merged cells, no extra columns, no totals or blank rows:
+
+${layoutText()}
 
 Rules:
 - Prices are plain numbers without the ₹ sign (e.g. 1499). Use text only for special cases: "1*" for a ₹1 offer, "≈ 199" for an estimate. Leave price cells empty for Taken domains.
