@@ -118,7 +118,80 @@ async function submitGate(e) {
 function fingerprint(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return s.length + ':' + (h >>> 0).toString(36); }
 const hasWork = d => !!(d && ((d.clients || []).length || (d.projects || []).length));
 const syncState = () => { const s = readJSON(SD_SYNC); return s && s.user === Cloud.session.user.id ? s : null; };
-const markSynced = (base, text) => localStorage.setItem(SD_SYNC, JSON.stringify({ user: Cloud.session.user.id, base, hash: fingerprint(text) }));
+const markSynced = (base, text) => { localStorage.setItem(SD_SYNC, JSON.stringify({ user: Cloud.session.user.id, base, hash: fingerprint(text) })); baseStore('put', { v: base, text }); };
+
+/* The copy both devices last agreed on, kept so two sets of changes can be merged instead of one being thrown away. */
+function baseStore(mode, val) {
+  return new Promise(res => {
+    try {
+      const o = indexedDB.open('sd-sync', 1);
+      o.onupgradeneeded = () => o.result.createObjectStore('b');
+      o.onerror = () => res(null);
+      o.onsuccess = () => {
+        const tx = o.result.transaction('b', mode === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('b'), key = Cloud.session.user.id;
+        const r = mode === 'get' ? st.get(key) : st.put(val, key);
+        tx.oncomplete = () => res(mode === 'get' ? r.result || null : true); tx.onerror = () => res(null);
+      };
+    } catch (e) { res(null); }
+  });
+}
+
+/* three-way merge: what changed on this device and what changed online both survive.
+   Lists of records (clients, projects, payments, stages…) are merged record by record using their id;
+   only when the very same field was changed on both devices does this device's edit win. */
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const same3 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const byId = a => Array.isArray(a) && a.length > 0 && a.every(x => isObj(x) && typeof x.id === 'string');
+function merge3(base, mine, theirs) {
+  if (same3(mine, theirs)) return mine;
+  if (base !== undefined && same3(base, mine)) return theirs;
+  if (base !== undefined && same3(base, theirs)) return mine;
+  if (isObj(mine) && isObj(theirs)) {
+    const b = isObj(base) ? base : {}, out = {};
+    new Set([...Object.keys(theirs), ...Object.keys(mine)]).forEach(k => {
+      const inM = k in mine, inT = k in theirs, inB = k in b;
+      if (inM && inT) out[k] = merge3(b[k], mine[k], theirs[k]);
+      else if (inM) { if (!inB || !same3(b[k], mine[k])) out[k] = mine[k]; }        // removed online, kept only if edited here
+      else if (!inB || !same3(b[k], theirs[k])) out[k] = theirs[k];
+    });
+    return out;
+  }
+  if ((byId(mine) || byId(theirs)) && Array.isArray(mine) && Array.isArray(theirs) && (mine.length ? byId(mine) : true) && (theirs.length ? byId(theirs) : true)) {
+    const bm = new Map((byId(base) ? base : []).map(x => [x.id, x])), mm = new Map(mine.map(x => [x.id, x])), tm = new Map(theirs.map(x => [x.id, x]));
+    const out = [];
+    const take = id => {
+      const b = bm.get(id), m = mm.get(id), t = tm.get(id);
+      if (m && t) return merge3(b, m, t);
+      const one = m || t;
+      return !b || !same3(b, one) ? one : null;                                       // deleted on one device and untouched on the other
+    };
+    theirs.forEach(x => { const v = take(x.id); if (v) out.push(v); });
+    mine.forEach((x, i) => { if (tm.has(x.id)) return; const v = take(x.id); if (!v) return;
+      const prev = mine.slice(0, i).reverse().find(y => out.some(o => o.id === y.id)); out.splice(prev ? out.findIndex(o => o.id === prev.id) + 1 : 0, 0, v); });
+    return out;
+  }
+  return mine;                                                                          // the same thing changed on both: this device wins
+}
+
+async function mergeWithServer(manual) {
+  const saved = await baseStore('get'), mine = syncState();
+  if (!saved || !mine || saved.v !== mine.base) { askWhichCopy(await api('/data')); return; }
+  if (!manual && userBusy()) return;                  // finish typing first; the next tick tries again
+  for (let i = 0; i < 3; i++) {
+    const server = await api('/data');
+    const merged = merge3(JSON.parse(saved.text), JSON.parse(JSON.stringify(Store.data)), server.data);
+    try {
+      const text = JSON.stringify(merged);
+      const r = await api('/data', { base: server.version, data: merged }, 'PUT');
+      localStorage.setItem(SD_SAFETY, JSON.stringify(Store.data));
+      Store.data = migrate(JSON.parse(text)); S = Store.data; Store.save(true);
+      markSynced(r.version, JSON.stringify(Store.data));
+      rerenderView();
+      toast('Merged with changes from your other device');
+      return;
+    } catch (e) { if (e.status !== 409) throw e; }  // the other device saved in between: merge again
+  }
+}
 const userBusy = () => !!$('#modal-root').innerHTML || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 
 function adopt(data, version) {
@@ -153,7 +226,7 @@ async function syncNow(manual) {
     } else {
       const changed = fingerprint(now) !== mine.hash;
       if (version > mine.base) {
-        if (changed) askWhichCopy(await api('/data'));
+        if (changed) await mergeWithServer(manual);
         else if (manual || !userBusy()) { const server = await api('/data'); adopt(server.data, server.version); toast('Updated from your other device'); }
       } else if (version < mine.base) await push(version);
       else if (changed) await push(mine.base);
@@ -192,10 +265,11 @@ async function keepCopy(which) {
 }
 
 function syncTick() {
-  if (document.hidden || Cloud.conflict) return;
+  if (Cloud.conflict) return;
   const mine = syncState();
   const changed = !mine || fingerprint(JSON.stringify(Store.data)) !== mine.hash;
-  const wait = !Cloud.online ? 20000 : changed ? 2500 : 30000;
+  if (document.hidden && !changed) return;             // still upload a change when the window goes to the back
+  const wait = !Cloud.online ? 15000 : changed ? 1200 : 8000;
   if (Date.now() - Cloud.checked >= wait) syncNow();
   else paintSync();
 }
@@ -207,9 +281,13 @@ function initSync() {
     Store.data = migrate(JSON.parse(e.newValue)); S = Store.data; rerenderView();
   });
   window.addEventListener('online', () => syncNow());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+  document.addEventListener('visibilitychange', () => syncNow());   // hidden: upload before the laptop sleeps · shown: fetch the other device's changes
+  window.addEventListener('pagehide', () => syncNow());
   window.addEventListener('focus', () => { if (Date.now() - (Cloud.checked || 0) > 3000) syncNow(); });
   setInterval(syncTick, 1500);
+  /* devices synced before merging existed: keep today's agreed copy as the starting point */
+  const m = syncState(), t = JSON.stringify(Store.data);
+  if (m && fingerprint(t) === m.hash) baseStore('get').then(b => { if (!b || b.v !== m.base) baseStore('put', { v: m.base, text: t }); });
   syncNow();
 }
 
