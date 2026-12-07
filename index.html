@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Four Fold has moved</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#f3f3f1;color:#1c1c1c;display:grid;place-items:center;min-height:90vh;margin:0;padding:20px;text-align:center}main{max-width:420px}a,button{display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:13px;border-radius:10px;border:1px solid #1c1c1c;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}a{background:#1c1c1c;color:#fff}button{background:#fff;color:#1c1c1c}p{color:#66645f}[hidden]{display:none}</style>
+</head>
+<body>
+<main>
+<h1>Four Fold has moved</h1>
+<p>The new address is <b>app.teamfourfolds.work</b></p>
+<a id="go" href="https://app.teamfourfolds.work/">Open Four Fold</a>
+<div id="keep" hidden><p>This device still holds a copy of your projects from the old address. If it never showed “Synced”, save that copy before you remove the old app.</p><button type="button" id="save">Save the copy on this device</button></div>
+</main>
+<script>
+(() => {
+  const home = 'https://app.teamfourfolds.work/', page = location.pathname.split('/').pop();
+  if (/^(form|show)(\.html)?$/.test(page)) return location.replace(home + page + location.search + location.hash);
+  if (/^#\/(status|join)\//.test(location.hash)) return location.replace(home + location.search + location.hash);
+  let data = null;
+  try { data = localStorage.getItem('studioDesk.v1'); } catch (e) { /* storage blocked */ }
+  if (!data) return location.hostname.endsWith('github.io') && location.replace(home + location.search + location.hash);
+  document.getElementById('keep').hidden = false;
+  document.getElementById('save').onclick = () => {
+    const name = 'Four-Fold-old-address-copy.json', blob = new Blob([data], { type: 'application/json' });
+    const mac = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sd, droid = window.SDNative;
+    if (mac || droid) {
+      const r = new FileReader();
+      r.onload = () => { const m = { type: 'save', name, mime: blob.type, data: String(r.result).split(',')[1] }; mac ? mac.postMessage(m) : droid.post(JSON.stringify(m)); };
+      return r.readAsDataURL(blob);
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  };
+})();
+</script>
+</body>
+</html>
